@@ -7,7 +7,7 @@ templates, workflows, notifications and web push. Next.js (App Router), Drizzle,
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in the Supabase values and ADMIN_EMAIL
+cp .env.example .env.local   # fill in the Supabase values
 npm run db:migrate
 npm run dev
 ```
@@ -31,10 +31,12 @@ npm run dev
 3. Apply migrations: `npm run db:migrate` (uses `DIRECT_URL`).
 4. Set the variables from `.env.example` on your host, then `npm run build && npm start`.
    Health probe: `GET /api/health`.
-5. Sign up with the `ADMIN_EMAIL` address and create the organization; invite everyone else from the
-   Organization page.
+5. Open the site, create an account and set up your church. Any church can do the same: each one is
+   a separate, isolated organization.
 
 ## Notes
 
-- Sign-up is open, but an account can do nothing until it joins an organization by invitation.
+- Multi-church: anyone can sign up and start a church (they become its administrator) or join one by
+  invitation link. Every unit carries `organization_id`; all reads are scoped to the viewer's church.
+- One account belongs to one church.
 - Events (calendar, RSVP, coverage) are not part of this release; the schema exists but there is no API.

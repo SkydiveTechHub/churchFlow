@@ -20,7 +20,9 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  // Visitors without a session see the public landing page instead of a sign-in wall.
+  if (!data?.claims && request.nextUrl.pathname === "/") return NextResponse.redirect(new URL("/welcome", request.url));
   return response;
 }
 

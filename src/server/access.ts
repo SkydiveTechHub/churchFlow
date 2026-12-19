@@ -42,14 +42,6 @@ export function ancestors(units: UnitNode[], unitId: string): string[] {
   return [unit.id, ...(unit.parentId ? ancestors(units, unit.parentId) : [])];
 }
 
-/** All units of the organization (root and descendants) that the given units belong to. */
-export function organizationOf<T extends UnitNode>(units: T[], memberUnitIds: string[]): T[] {
-  const rootId = memberUnitIds.map((id) => ancestors(units, id).at(-1)).find(Boolean);
-  if (!rootId) return [];
-  const ids = new Set(subtree(units, rootId));
-  return units.filter((u) => ids.has(u.id));
-}
-
 const RANK: Role[] = ["admin", "dept_head", "team_lead", "worker"];
 
 export function buildAccess(userId: string, memberships: Membership[], units: UnitNode[]): Access {

@@ -1,10 +1,8 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
-import { organizationOf } from "./access";
-import { isChurchAdminEmail } from "./church-admin";
 import { HttpError } from "./errors";
 import type { Viewer } from "./viewer";
 
@@ -31,9 +29,13 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 /** One organization per account. Locking the user row makes the check race-free. */
 async function organizationIdOf(tx: Tx, userId: string) {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
-  const mine = await tx.select().from(memberships).where(eq(memberships.userId, userId));
-  const units = organizationOf(await tx.select().from(orgUnits), mine.map((m) => m.unitId));
-  return units.find((u) => !u.parentId)?.id;
+  const [row] = await tx
+    .select({ organizationId: orgUnits.organizationId })
+    .from(memberships)
+    .innerJoin(orgUnits, eq(orgUnits.id, memberships.unitId))
+    .where(eq(memberships.userId, userId))
+    .limit(1);
+  return row?.organizationId;
 }
 
 async function putMember(tx: Tx, userId: string, unitId: string, role: Role) {
@@ -46,16 +48,13 @@ async function putMember(tx: Tx, userId: string, unitId: string, role: Role) {
   }
 }
 
-/** Only the church administrator (ADMIN_EMAIL) can create the organization. */
+/** Any signed-in person can start their own church; they become its administrator. One church per account. */
 export async function createOrganization(viewer: Viewer, input: z.infer<typeof createOrganizationInput>) {
-  if (!isChurchAdminEmail(viewer.email)) throw new HttpError(403, "Only the church administrator can create an organization.");
   await db.transaction(async (tx) => {
-    if (await organizationIdOf(tx, viewer.id)) throw new HttpError(409, "You already belong to an organization.");
-    const [root] = await tx
-      .insert(orgUnits)
-      .values({ name: input.name, parentId: null, kind: "church", leaderId: viewer.id })
-      .returning({ id: orgUnits.id });
-    await tx.insert(memberships).values({ userId: viewer.id, unitId: root.id, role: "admin" });
+    if (await organizationIdOf(tx, viewer.id)) throw new HttpError(409, "You already belong to a church.");
+    const id = randomUUID();
+    await tx.insert(orgUnits).values({ id, name: input.name, parentId: null, kind: "church", leaderId: viewer.id, organizationId: id });
+    await tx.insert(memberships).values({ userId: viewer.id, unitId: id, role: "admin" });
   });
 }
 
@@ -78,7 +77,7 @@ export async function changeOrg(viewer: Viewer, input: z.infer<typeof orgActionI
   switch (input.action) {
     case "addUnit": {
       const kind = unit.kind === "church" ? "department" : unit.kind === "department" ? "team" : "sub-team";
-      await db.insert(orgUnits).values({ name: input.name, parentId: unit.id, kind });
+      await db.insert(orgUnits).values({ name: input.name, parentId: unit.id, kind, organizationId: unit.organizationId });
       return;
     }
     case "renameUnit":
@@ -189,11 +188,11 @@ export async function acceptInvitation(viewer: Viewer, input: z.infer<typeof acc
     // If an address was named, the link alone isn't enough: it must be opened by that address.
     if (invite.email && invite.email !== viewer.email.toLowerCase()) throw new HttpError(403, "This invitation is for a different email address.");
 
-    const all = await tx.select().from(orgUnits);
-    const rootId = organizationOf(all, [invite.unitId]).find((u) => !u.parentId)?.id;
+    const [target] = await tx.select().from(orgUnits).where(eq(orgUnits.id, invite.unitId));
+    const rootId = target?.organizationId;
     const mine = await organizationIdOf(tx, viewer.id);
-    if (mine && mine !== rootId) throw new HttpError(409, "You already belong to another organization.");
-    if (all.find((u) => u.id === invite.unitId)?.archived) throw new HttpError(409, "That department has been archived.");
+    if (mine && mine !== rootId) throw new HttpError(409, "You already belong to another church. Each account can belong to one church.");
+    if (target?.archived) throw new HttpError(409, "That department has been archived.");
 
     const [current] = await tx.select().from(memberships).where(and(eq(memberships.userId, viewer.id), eq(memberships.unitId, invite.unitId)));
     // Don't let an existing member (e.g. the admin trying the link) use up an open invite.

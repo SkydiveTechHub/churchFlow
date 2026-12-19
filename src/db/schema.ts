@@ -78,8 +78,11 @@ export const orgUnits = pgTable(
     leaderId: text("leader_id").references(() => users.id, { onDelete: "set null" }),
     kind: unitKindEnum("kind").notNull(),
     archived: boolean("archived").notNull().default(false),
+    /** The church this unit belongs to (the root unit points at itself): the tenant boundary. */
+    organizationId: text("organization_id").notNull().references((): AnyPgColumn => orgUnits.id, { onDelete: "restrict" }),
   },
   (t) => [
+    index("org_units_org_idx").on(t.organizationId),
     index("org_units_parent_idx").on(t.parentId),
     index("org_units_leader_idx").on(t.leaderId),
     // exactly the church is the root; every other unit must have a parent

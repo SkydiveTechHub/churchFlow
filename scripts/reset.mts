@@ -30,7 +30,7 @@ await conn.db.transaction(async (tx) => {
   for (const table of ["notifications", "tasks", "workflows", "events", "workflow_templates", "invitations", "memberships"]) {
     await tx.execute(sql`delete from ${sql.identifier(table)}`);
   }
-  await tx.execute(sql`update org_units set parent_id = id where parent_id is not null`);
+  await tx.execute(sql`update org_units set parent_id = id, organization_id = id where parent_id is not null or organization_id <> id`);
   await tx.execute(sql`delete from org_units`);
   await tx.execute(sql`delete from users where lower(email) <> ${keep}`);
 });
