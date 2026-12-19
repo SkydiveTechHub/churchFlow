@@ -1,0 +1,2 @@
+ALTER TABLE "invitations" ADD COLUMN "reusable" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "invitations" ADD CONSTRAINT "invitations_reusable_is_open_worker" CHECK (not "invitations"."reusable" or ("invitations"."email" is null and "invitations"."role" = 'worker'));
