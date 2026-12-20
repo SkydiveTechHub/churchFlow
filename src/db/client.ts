@@ -37,7 +37,7 @@ export function createConnection(opts: { migrations?: boolean } = {}): Connectio
   if (url) {
     // Supabase's pooler (port 6543, transaction mode) does not support prepared statements.
     const pooled = /:6543\b/.test(url);
-    const client = postgres(cleanUrl(url), { max: opts.migrations ? 1 : 4, idle_timeout: 20, connect_timeout: 15, prepare: !pooled, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require" });
+    const client = postgres(cleanUrl(url), { max: opts.migrations ? 1 : 4, idle_timeout: 5, max_lifetime: 60, connect_timeout: 15, prepare: !pooled, ssl: /localhost|127\.0\.0\.1/.test(url) ? false : "require" });
     const db = drizzlePg(client, { schema });
     return {
       db,
