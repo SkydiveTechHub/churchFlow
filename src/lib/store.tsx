@@ -4,10 +4,10 @@
  * Client view of server data. The server renders a permission-filtered snapshot; every change goes
  * through the API, then router.refresh() pulls the new snapshot. No data is invented on the client.
  */
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Snapshot } from "@/server/snapshot";
-import type { ChurchEvent, Evidence, Priority, EvidencePolicy, Role, RsvpResponse, User, WorkflowTemplate } from "./types";
+import type { ChurchEvent, Evidence, Priority, EvidencePolicy, Role, RsvpResponse, Task, User, WorkflowTemplate } from "./types";
 
 export interface Toast {
   id: number;
@@ -56,6 +56,8 @@ interface Store extends Pick<Snapshot, "role" | "users" | "units" | "tasks" | "n
   deleteTemplate: (id: string) => Promise<Result>;
   saveWorkflow: (w: WorkflowDraft) => Promise<Result>;
   deleteWorkflow: (id: string) => Promise<Result>;
+  /** True while a change is being saved or the screen is refreshing from the server. */
+  syncing: boolean;
   toasts: Toast[];
   toast: (message: string, tone?: Toast["tone"]) => void;
   dismissToast: (id: number) => void;
@@ -108,6 +110,14 @@ const EVENTS_UNAVAILABLE = "Events aren't connected to the database yet.";
 export function StoreProvider({ snapshot, children }: { snapshot: Snapshot; children: ReactNode }) {
   const router = useRouter();
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [inflight, setInflight] = useState(0);
+  const [refreshing, startRefresh] = useTransition();
+  /** Changes shown immediately while the server confirms them; dropped when fresh server data arrives. */
+  const [patches, setPatches] = useState<{ key: number; taskId: string; apply: (t: Task) => Task }[]>([]);
+  const [readIds, setReadIds] = useState<string[]>([]);
+  // Fresh server data replaces our guesses (adjusting state during render, not in an effect).
+  const [seen, setSeen] = useState(snapshot);
+  if (seen !== snapshot) { setSeen(snapshot); setPatches([]); setReadIds([]); }
 
   const toast = useCallback((message: string, tone: Toast["tone"] = "success") => {
     const id = ++seq;
@@ -119,6 +129,22 @@ export function StoreProvider({ snapshot, children }: { snapshot: Snapshot; chil
   /** POST to the API; success or failure is always shown, and the screen is refreshed from the server. */
   async function send(url: string, body: unknown, success?: string): Promise<Result> {
     let result: Result;
+    setInflight((n) => n + 1);
+    try {
+      return await sendInner(url, body, success);
+    } finally {
+      setInflight((n) => n - 1);
+    }
+  }
+
+  async function sendInner(url: string, body: unknown, success?: string): Promise<Result> {
+    let result: Result;
+    if (snapshot.preview) {
+      // Design preview: pretend the server took a moment and succeeded.
+      await new Promise((r) => setTimeout(r, 900));
+      if (success) toast(success);
+      return { ok: true };
+    }
     try {
       const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (res.status === 401) {
@@ -132,39 +158,63 @@ export function StoreProvider({ snapshot, children }: { snapshot: Snapshot; chil
     }
     if (!result.ok) toast(result.error, "warning");
     else if (success) toast(success);
-    router.refresh(); // also after errors: a conflict usually means our copy is stale
+    startRefresh(() => router.refresh()); // also after errors: a conflict usually means our copy is stale
     return result;
   }
 
-  const act = (taskId: string, body: object, success?: string) => send(`/api/tasks/${encodeURIComponent(taskId)}/actions`, body, success);
+  const me0 = snapshot.users.find((u) => u.id === snapshot.meId)!;
+  /** Run a task action. `optimistic` is applied at once and dropped when the server answers. */
+  async function act(taskId: string, body: object, success?: string, optimistic?: (t: Task) => Task): Promise<Result> {
+    const key = ++seq;
+    if (optimistic) setPatches((p) => [...p, { key, taskId, apply: optimistic }]);
+    const result = await send(`/api/tasks/${encodeURIComponent(taskId)}/actions`, body, success);
+    if (!result.ok) setPatches((p) => p.filter((x) => x.key !== key));
+    return result;
+  }
+  const now = () => new Date().toISOString();
+  const tasks = useMemo(
+    () => (patches.length ? snapshot.tasks.map((t) => patches.filter((p) => p.taskId === t.id).reduce((acc, p) => p.apply(acc), t)) : snapshot.tasks),
+    [snapshot.tasks, patches],
+  );
+  const notifications = useMemo(
+    () => (readIds.length ? snapshot.notifications.map((n) => (readIds.includes(n.id) ? { ...n, read: true } : n)) : snapshot.notifications),
+    [snapshot.notifications, readIds],
+  );
   const org = (body: object, success: string) => send("/api/org", body, success);
   const unavailable = () => toast(EVENTS_UNAVAILABLE, "info");
 
-  const me = snapshot.users.find((u) => u.id === snapshot.meId)!;
-  const unreadIds = snapshot.notifications.filter((n) => !n.read).map((n) => n.id);
+  const me = me0;
+  const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
   const read = async (ids: string[]) => {
     if (!ids.length) return;
+    setReadIds((r) => [...r, ...ids]);
     await send("/api/notifications/read", { ids });
   };
 
   const value: Store = {
     ...snapshot,
+    tasks,
+    notifications,
     me,
     events: [],
+    syncing: inflight > 0 || refreshing,
     toasts,
     toast,
     dismissToast,
     createTask: (t) => send("/api/tasks", t, "Task created"),
-    acceptTask: (id) => act(id, { action: "accept" }, "Task accepted. You're on it."),
-    claimTask: (id) => act(id, { action: "claim" }, "You're now accountable for this task"),
-    startTask: (id) => act(id, { action: "start" }, "Marked in progress"),
-    completeOrSubmit: (id) =>
-      act(id, { action: "finish" }, snapshot.tasks.find((t) => t.id === id)?.requiresVerification ? "Submitted for review" : "Nice work. Task completed."),
+    acceptTask: (id) => act(id, { action: "accept" }, "Task accepted. You're on it.", (t) => ({ ...t, accepted: true })),
+    claimTask: (id) => act(id, { action: "claim" }, "You're now accountable for this task", (t) => ({ ...t, accepted: true, assignment: { ...t.assignment, accountableId: me0.id } })),
+    startTask: (id) => act(id, { action: "start" }, "Marked in progress", (t) => ({ ...t, status: "in_progress" })),
+    completeOrSubmit: (id) => {
+      const t = snapshot.tasks.find((x) => x.id === id);
+      return act(id, { action: "finish" }, t?.requiresVerification ? "Submitted for review" : "Nice work. Task completed.", (x) =>
+        x.requiresVerification ? { ...x, status: "submitted" } : { ...x, status: "completed", completedAt: now() });
+    },
     verifyTask: (id) => act(id, { action: "verify" }, "Approved"),
     returnTask: (id, feedback) => act(id, { action: "return", feedback }, "Returned with feedback"),
-    toggleChecklist: (id, itemId) => act(id, { action: "toggleChecklist", itemId }),
-    addComment: (id, text) => act(id, { action: "comment", text }),
-    addEvidence: (id, e) => act(id, { action: "addEvidence", ...e }, "Evidence added"),
+    toggleChecklist: (id, itemId) => act(id, { action: "toggleChecklist", itemId }, undefined, (t) => ({ ...t, checklist: t.checklist.map((c) => (c.id === itemId ? { ...c, done: !c.done } : c)) })),
+    addComment: (id, text) => act(id, { action: "comment", text }, undefined, (t) => ({ ...t, comments: [...t.comments, { id: `pending-${seq}`, by: me0.id, at: now(), text }] })),
+    addEvidence: (id, e) => act(id, { action: "addEvidence", ...e }, "Evidence added", (t) => ({ ...t, evidence: [...t.evidence, { id: `pending-${seq}`, kind: e.kind, label: e.label, value: e.value, by: me0.id, at: now() }] })),
     raiseBlocker: (id, reason, waitingOn) => act(id, { action: "block", reason, waitingOn }, "Blocker reported. Leaders have been notified."),
     resolveBlocker: (id, resolution) => act(id, { action: "unblock", resolution }, "Blocker cleared"),
     reassignTask: (id, userId, reason) => act(id, { action: "reassign", userId, reason }, "Task reassigned"),

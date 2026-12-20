@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bell, CheckCircle2, ListChecks, PartyPopper } from "lucide-react";
+import { ArrowRight, Bell, CalendarClock, ListChecks, PartyPopper, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useQuickCreate, visibleNotifications } from "../shell/AppShell";
-import { Card, EmptyState } from "../ui";
+import { Button, Card, EmptyState, LinkButton } from "../ui";
+import { PriorityMark, StatusBadge } from "../status";
 import { TaskCard } from "../tasks/TaskCard";
-import { Hero, HeroButton, QuickLinks, Ring, Section, greeting } from "./parts";
-import { daysFromNow, dueLabel, fmtDateLong, isClosed, isMine, isOverdue, isWaiting, PRIORITY_ORDER, nowIso } from "@/lib/utils";
+import { Intro, Section, greeting } from "./parts";
+import { cn, daysFromNow, dueLabel, fmtDateLong, isClosed, isMine, isOverdue, isWaiting, PRIORITY_ORDER, nowIso } from "@/lib/utils";
 
 export function WorkerHome() {
   const { me, role, tasks, units, notifications } = useStore();
@@ -29,79 +30,68 @@ export function WorkerHome() {
   const rest = [...needsYou, ...soon].filter((t) => t !== next);
 
   const unread = visibleNotifications(notifications, role, me).filter((n) => !n.read).length;
-  const attention = needsYou.length;
-  const firstName = me.name.split(" ")[0];
 
   return (
     <>
-      <Hero
+      <Intro
         eyebrow={fmtDateLong(nowIso())}
-        title={`${greeting()}, ${firstName}`}
-        subtitle={
-          attention
-            ? `${attention} ${attention === 1 ? "thing needs" : "things need"} your attention. Start with the highlighted task below.`
-            : mine.length
-              ? "Nothing is urgent. Pick up where you left off."
-              : "You're all caught up. Thank you for serving."
-        }
-        actions={next ? <HeroButton solid onClick={() => openDetail(next.id)}>{nextIsUrgent ? "Start with the urgent one" : "Open next task"}<ArrowRight size={16} /></HeroButton> : <HeroButton solid href="/notifications">Notifications</HeroButton>}
-        aside={
-          <div className="flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
-            <Ring value={pct} size={84} stroke={8} onDark label="Tasks completed">
-              <span className="font-display text-2xl font-semibold leading-none">{doneCount}</span>
-              <span className="text-[10px] uppercase tracking-wide text-white/70">of {all.length}</span>
-            </Ring>
-            <div>
-              <p className="text-sm font-semibold">Your progress</p>
-              <p className="text-[13px] text-white/75">{mine.length} open across {me.memberships.length} {me.memberships.length === 1 ? "team" : "teams"}</p>
-            </div>
-          </div>
-        }
+        title={`${greeting()}, ${me.name.split(" ")[0]}`}
+        subtitle={needsYou.length ? `${needsYou.length} ${needsYou.length === 1 ? "thing needs" : "things need"} your attention. Start with the highlighted task below.` : mine.length ? "Nothing is urgent. Pick up where you left off." : "You're all caught up. Thank you for serving."}
+        actions={<><LinkButton href="/tasks"><ListChecks size={16} />All my tasks</LinkButton><LinkButton href="/notifications"><Bell size={16} />{unread ? `${unread} unread` : "Notifications"}</LinkButton></>}
+        progress={{ value: pct, label: "Your progress", caption: `${doneCount} of ${all.length} done · ${mine.length} open` }}
       />
 
-      <QuickLinks items={[
-        { href: "/tasks", label: "All my tasks", icon: <ListChecks size={16} /> },
-        { href: "/notifications", label: unread ? `${unread} unread` : "Notifications", icon: <Bell size={16} /> },
-      ]} />
-
-      <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
+      <div className="grid gap-7 lg:grid-cols-[1fr_320px]">
         <div className="space-y-7">
           {next && (
-            <Section title="Next up" hint={nextIsUrgent ? "This one needs you first." : "Your most important open task."}>
-              <div className="rounded-2xl ring-2 ring-primary/25 ring-offset-2 ring-offset-bg"><TaskCard task={next} onOpen={openDetail} /></div>
-            </Section>
+            <section aria-label="Next up" className="overflow-hidden rounded-xl border border-primary/25 bg-surface shadow-card">
+              <div className="border-l-4 border-primary p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary"><Sparkles size={13} />{nextIsUrgent ? "Start here" : "Next up"}</p>
+                <h2 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight">{next.title}</h2>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-ink-2">
+                  <span className={cn("inline-flex items-center gap-1.5", isOverdue(next) && "font-medium text-danger")}><CalendarClock size={14} />{dueLabel(next.due)}</span>
+                  <StatusBadge status={next.status} /><PriorityMark priority={next.priority} />
+                </div>
+                <Button variant="primary" className="mt-4" onClick={() => openDetail(next.id)}>Open task <ArrowRight size={15} /></Button>
+              </div>
+            </section>
           )}
 
           {rest.length > 0 && (
             <Section title="Also needs you" hint="Due soon, returned, or waiting for your OK.">
-              <div className="space-y-3">{rest.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} />)}</div>
+              <div className="space-y-2.5">{rest.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} />)}</div>
             </Section>
           )}
 
-          {!next && rest.length === 0 && (
-            <EmptyState icon={<PartyPopper size={22} />} title="All caught up" body="You have nothing due soon. Thank you for serving." />
-          )}
+          {!next && rest.length === 0 && <EmptyState icon={<PartyPopper size={22} />} title="All caught up" body="You have nothing due soon. Thank you for serving." />}
 
           {claimable.length > 0 && (
             <Section title="Up for grabs" hint="Your team hasn't picked these up yet. Claim one to make it yours.">
-              <div className="space-y-3">{claimable.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee />)}</div>
+              <div className="space-y-2.5">{claimable.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee />)}</div>
             </Section>
-          )}
-
-          {next && (
-            <Link href="/tasks" className="lift flex items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-sm font-semibold text-primary shadow-card">
-              <span className="inline-flex items-center gap-2"><CheckCircle2 size={18} />See all {mine.length} open tasks</span><ArrowRight size={15} />
-            </Link>
           )}
         </div>
 
         <aside className="space-y-7">
+          {mine.length > 0 && (
+            <Section title="Coming up" href="/tasks" hrefLabel="All tasks">
+              <Card className="divide-y divide-line overflow-hidden">
+                {[...mine].sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5).map((t) => (
+                  <button key={t.id} onClick={() => openDetail(t.id)} className="block w-full px-4 py-2.5 text-left hover:bg-surface-2">
+                    <span className="block truncate text-sm font-medium">{t.title}</span>
+                    <span className={cn("block text-xs", isOverdue(t) ? "font-medium text-danger" : "text-ink-3")}>{dueLabel(t.due)}</span>
+                  </button>
+                ))}
+              </Card>
+            </Section>
+          )}
           {next && (
-            <Card className="rounded-2xl bg-gold-50/60 p-4">
+            <Card className="bg-gold-50/60 p-4">
               <p className="text-[13px] font-semibold text-gold">Heads up</p>
               <p className="mt-1 text-sm text-ink-2">Next deadline: <span className="font-semibold text-ink">{next.title}</span>, {dueLabel(next.due).toLowerCase()}.</p>
             </Card>
           )}
+          <Link href="/tasks" className="hidden" aria-hidden />
         </aside>
       </div>
     </>

@@ -84,7 +84,7 @@ export function TaskSheet({ taskId, onClose }: { taskId: string | null; onClose:
             <StatusBadge status={task.status} />
             <TaskFlags task={task} all={s.tasks} />
           </div>
-          <h2 className="font-display text-[24px] font-semibold leading-snug">{task.title}</h2>
+          <h2 className="text-[22px] font-semibold leading-snug tracking-tight">{task.title}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
             <span className={cn("inline-flex items-center gap-1.5", overdue && "font-semibold text-danger")}><CalendarClock size={14} />{dueLabel(task.due)}</span>
             <PriorityMark priority={task.priority} />
@@ -134,7 +134,7 @@ export function TaskSheet({ taskId, onClose }: { taskId: string | null; onClose:
             </section>
 
             {/* Key facts */}
-            <section className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-line bg-surface-2 p-3.5 text-sm">
+            <section className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-line bg-surface-2 p-3.5 text-sm">
               <Fact label="Assigned to">
                 <span className="flex items-center gap-1.5">{task.assignment.kind === "user" && <Avatar user={s.users.find((u) => u.id === task.assignment.id)} size={20} />}<span className="truncate">{assigneeLabel(task, s.users, s.units)}</span></span>
               </Fact>
@@ -218,10 +218,10 @@ export function TaskSheet({ taskId, onClose }: { taskId: string | null; onClose:
                       );
                     })}
                   </ul>
-                  <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) { s.addComment(task.id, comment.trim()); setComment(""); } }}>
+                  <form className="mt-3 flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); const text = comment.trim(); if (text) { setComment(""); void s.addComment(task.id, text); } }}>
                     <Avatar user={s.me} size={30} />
                     <TextInput aria-label="Add a comment" placeholder="Write a comment…" value={comment} onChange={(e) => setComment(e.target.value)} />
-                    <Button variant="primary" aria-label="Send comment" disabled={!comment.trim()} className="w-10 px-0"><Send size={16} /></Button>
+                    <Button type="submit" variant="primary" aria-label="Send comment" disabled={!comment.trim()} className="w-10 shrink-0 px-0"><Send size={16} /></Button>
                   </form>
                 </div>
               ) : (
@@ -314,7 +314,7 @@ function TaskDialogs({ dlg, close, taskId }: { dlg: Dlg; close: () => void; task
   return (
     <>
       <Modal open={dlg === "blocker"} onClose={close} title="Report a blocker" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={() => { s.raiseBlocker(task.id, text.trim(), waiting.trim() || undefined); done(); }}>Report blocker</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={async () => { const r = await s.raiseBlocker(task.id, text.trim(), waiting.trim() || undefined); if (r?.ok !== false) done(); }}>Report blocker</Button></>}>
         <p className="mb-3 text-sm text-ink-2">Blockers aren&apos;t a mark against you. They help leaders clear the way. Your status stays the same.</p>
         <div className="space-y-3">
           <Field label="What's in the way?">{(id) => <TextArea id={id} data-autofocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Waiting for the sermon title" />}</Field>
@@ -323,17 +323,17 @@ function TaskDialogs({ dlg, close, taskId }: { dlg: Dlg; close: () => void; task
       </Modal>
 
       <Modal open={dlg === "resolve"} onClose={close} title="Clear the blocker" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" onClick={() => { s.resolveBlocker(task.id, text.trim() || "Resolved"); done(); }}>Mark unblocked</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" onClick={async () => { const r = await s.resolveBlocker(task.id, text.trim() || "Resolved"); if (r?.ok !== false) done(); }}>Mark unblocked</Button></>}>
         <Field label="How was it resolved?" hint="Optional. Saved to the task history.">{(id) => <TextArea id={id} data-autofocus value={text} onChange={(e) => setText(e.target.value)} />}</Field>
       </Modal>
 
       <Modal open={dlg === "return"} onClose={close} title="Return for revision" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={() => { s.returnTask(task.id, text.trim()); done(); }}>Return to worker</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={async () => { const r = await s.returnTask(task.id, text.trim()); if (r?.ok !== false) done(); }}>Return to worker</Button></>}>
         <Field label="What needs to change?" hint="Be specific. The worker sees this at the top of the task.">{(id) => <TextArea id={id} data-autofocus value={text} onChange={(e) => setText(e.target.value)} />}</Field>
       </Modal>
 
       <Modal open={dlg === "evidence"} onClose={close} title="Add evidence" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={() => { s.addEvidence(task.id, { kind, label: label.trim() || (kind === "link" ? "Link" : "Note"), value: text.trim() }); done(); }}>Add</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={async () => { const r = await s.addEvidence(task.id, { kind, label: label.trim() || (kind === "link" ? "Link" : "Note"), value: text.trim() }); if (r?.ok !== false) done(); }}>Add</Button></>}>
         <div className="space-y-3">
           <div role="radiogroup" aria-label="Evidence type" className="grid grid-cols-2 gap-2">
             {([["link", "Link", <ExternalLink key="l" size={16} />], ["note", "Note", <StickyNote key="n" size={16} />]] as const).map(([k, name, icon]) => (
@@ -347,7 +347,7 @@ function TaskDialogs({ dlg, close, taskId }: { dlg: Dlg; close: () => void; task
       </Modal>
 
       <Modal open={dlg === "reassign"} onClose={close} title="Reassign task" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!person} onClick={() => { s.reassignTask(task.id, person, text.trim() || "No reason given"); done(); }}>Reassign</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!person} onClick={async () => { const r = await s.reassignTask(task.id, person, text.trim() || "No reason given"); if (r?.ok !== false) done(); }}>Reassign</Button></>}>
         <div className="space-y-3">
           <Field label="New owner">{(id) => <Select id={id} value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Choose a person…</option>{s.users.filter((u) => s.role === "admin" || u.memberships.some((m) => s.managedUnitIds.includes(m.unitId))).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>}</Field>
           <Field label="Reason (optional)" hint="Saved in history. History of previous owners is kept.">{(id) => <TextInput id={id} value={text} onChange={(e) => setText(e.target.value)} />}</Field>
@@ -355,7 +355,7 @@ function TaskDialogs({ dlg, close, taskId }: { dlg: Dlg; close: () => void; task
       </Modal>
 
       <Modal open={dlg === "due"} onClose={close} title="Change deadline" size="sm"
-        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!due} onClick={() => { s.extendDue(task.id, `${due}:00Z`, text.trim() || "Deadline adjusted"); done(); }}>Save deadline</Button></>}>
+        footer={<><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!due} onClick={async () => { const r = await s.extendDue(task.id, `${due}:00Z`, text.trim() || "Deadline adjusted"); if (r?.ok !== false) done(); }}>Save deadline</Button></>}>
         <div className="space-y-3">
           <Field label="New deadline">{(id) => <TextInput id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />}</Field>
           <Field label="Reason (optional)">{(id) => <TextInput id={id} value={text} onChange={(e) => setText(e.target.value)} />}</Field>

@@ -4,10 +4,9 @@ import { useState } from "react";
 import { ArrowRight, CalendarClock, CheckCircle2, Hourglass, ListChecks, PartyPopper, Search, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useQuickCreate } from "../shell/AppShell";
-import { Button, EmptyState, Segmented, TextInput } from "../ui";
-import { TaskCard } from "./TaskCard";
+import { Button, Card, EmptyState, PageHeader, Segmented, TextInput } from "../ui";
+import { TaskRow } from "./TaskCard";
 import { PriorityMark, StatusBadge } from "../status";
-import { Ring } from "../home/parts";
 import { PRIORITY_ORDER, cn, daysFromNow, dueLabel, isBlocked, isClosed, isMine, isOverdue, isWaiting } from "@/lib/utils";
 import type { Task } from "@/lib/types";
 
@@ -44,30 +43,19 @@ export function WorkerTasks() {
 
   return (
     <>
-      <header className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold">Assigned to you</p>
-          <h1 className="font-display text-[30px] font-semibold leading-tight tracking-tight sm:text-[34px]">My tasks</h1>
-          <p className="mt-0.5 text-[15px] text-ink-2">{open.length ? `${open.length} open across ${me.memberships.length} ${me.memberships.length === 1 ? "team" : "teams"}.` : "Nothing open right now."}</p>
-        </div>
-        <Ring value={pct} size={76} stroke={8} label="Tasks completed">
-          <span className="font-display text-xl font-semibold leading-none">{done.length}</span>
-          <span className="text-[10px] uppercase tracking-wide text-ink-3">of {all.length}</span>
-        </Ring>
-      </header>
+      <PageHeader eyebrow="Assigned to you" title="My tasks" subtitle={open.length ? `${open.length} open across ${me.memberships.length} ${me.memberships.length === 1 ? "team" : "teams"} · ${done.length} of ${all.length} done (${Math.round(pct)}%)` : "Nothing open right now."} />
 
       {showFocus && (
-        <section aria-label="Do this now" className="hero mb-7 rounded-2xl p-5 sm:p-6">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#f3cf8b]"><Sparkles size={14} />{needsYou(focus) ? "Start here" : "Do this next"}</p>
-          <h2 className="mt-1.5 font-display text-2xl font-semibold leading-snug sm:text-[28px]">{focus.title}</h2>
-          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-white/85">
-            <span className={cn("inline-flex items-center gap-1.5", isOverdue(focus) && "font-semibold text-[#ffb4b8]")}><CalendarClock size={14} />{dueLabel(focus.due)}</span>
-            <span className="rounded-full bg-white px-2 py-0.5"><StatusBadge status={focus.status} /></span>
-            <span className="rounded-full bg-white px-2 py-0.5"><PriorityMark priority={focus.priority} /></span>
+        <section aria-label="Do this now" className="mb-6 overflow-hidden rounded-xl border border-primary/25 bg-surface shadow-card">
+          <div className="border-l-4 border-primary p-5">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary"><Sparkles size={13} />{needsYou(focus) ? "Start here" : "Do this next"}</p>
+            <h2 className="mt-1.5 text-xl font-semibold leading-snug tracking-tight">{focus.title}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-ink-2">
+              <span className={cn("inline-flex items-center gap-1.5", isOverdue(focus) && "font-medium text-danger")}><CalendarClock size={14} />{dueLabel(focus.due)}</span>
+              <StatusBadge status={focus.status} /><PriorityMark priority={focus.priority} />
+            </div>
+            <Button variant="primary" className="mt-4" onClick={() => openDetail(focus.id)}>Open task <ArrowRight size={15} /></Button>
           </div>
-          <button onClick={() => openDetail(focus.id)} className="hero-btn-solid mt-4 inline-flex h-11 items-center gap-2 rounded-lg px-5 text-sm font-semibold">
-            Open task <ArrowRight size={16} />
-          </button>
         </section>
       )}
 
@@ -86,20 +74,20 @@ export function WorkerTasks() {
         <div className="space-y-7">
           {groups.map((g) => (
             <section key={g.label} aria-label={g.label}>
-              <div className="mb-3"><h2 className="font-display text-lg font-semibold">{g.label} <span className="ml-1 font-sans text-xs font-semibold tabular-nums text-ink-3">{g.list.length}</span></h2>{g.hint && <p className="text-[13px] text-ink-3">{g.hint}</p>}</div>
-              <div className="space-y-3">{g.list.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} />)}</div>
+              <div className="mb-2"><h2 className="text-[13px] font-semibold">{g.label} <span className="ml-1 text-xs font-medium tabular-nums text-ink-3">{g.list.length}</span></h2>{g.hint && <p className="text-[13px] text-ink-3">{g.hint}</p>}</div>
+              <Card className="divide-y divide-line overflow-hidden">{g.list.map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} />)}</Card>
             </section>
           ))}
           {search(claimable).length > 0 && (
             <section aria-label="Up for grabs">
-              <div className="mb-3"><h2 className="font-display text-lg font-semibold">Up for grabs</h2><p className="text-[13px] text-ink-3">Your team hasn&apos;t picked these up. Open one to claim it.</p></div>
-              <div className="space-y-3">{search(claimable).map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee />)}</div>
+              <div className="mb-2"><h2 className="text-[13px] font-semibold">Up for grabs</h2><p className="text-[13px] text-ink-3">Your team hasn&apos;t picked these up. Open one to claim it.</p></div>
+              <Card className="divide-y divide-line overflow-hidden">{search(claimable).map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} showAssignee />)}</Card>
             </section>
           )}
           {!focus && !claimable.length && (
             <EmptyState icon={<PartyPopper size={22} />} title="You're all caught up" body="Nothing to do right now. Thank you for serving." action={<Button onClick={() => setTab("done")}>See what you&apos;ve finished</Button>} />
           )}
-          {focus && !groups.length && !claimable.length && <p className="rounded-2xl border border-dashed border-line-strong p-5 text-center text-sm text-ink-3">That&apos;s everything. Finish the task above and you&apos;re clear.</p>}
+          {focus && !groups.length && !claimable.length && <p className="rounded-xl border border-dashed border-line-strong p-5 text-center text-sm text-ink-3">That&apos;s everything. Finish the task above and you&apos;re clear.</p>}
         </div>
       )}
 
@@ -107,13 +95,13 @@ export function WorkerTasks() {
         waiting.length ? (
           <>
             <p className="mb-3 flex items-center gap-2 text-[13px] text-ink-2"><Hourglass size={14} />Nothing for you to do here yet. These are with a reviewer, waiting on an earlier task, or blocked.</p>
-            <div className="space-y-3">{search(waiting).map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} />)}</div>
+            <Card className="divide-y divide-line overflow-hidden">{search(waiting).map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} />)}</Card>
           </>
         ) : <EmptyState icon={<ListChecks size={22} />} title="Nothing on hold" body="No tasks are waiting on review, blockers or earlier steps." />
       )}
 
       {tab === "done" && (
-        done.length ? <div className="space-y-3">{search(done).map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} />)}</div>
+        done.length ? <Card className="divide-y divide-line overflow-hidden">{search(done).map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} />)}</Card>
           : <EmptyState icon={<CheckCircle2 size={22} />} title="Nothing finished yet" body="Completed tasks will collect here." />
       )}
     </>

@@ -7,6 +7,8 @@ import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
  * request (so this render sees them) and the response (so the browser keeps them).
  * It never decides who may see what; pages and APIs check the session themselves.
  */
+const PREVIEW = process.env.UI_PREVIEW === "1" && process.env.NODE_ENV !== "production";
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -22,7 +24,7 @@ export async function proxy(request: NextRequest) {
   });
   const { data } = await supabase.auth.getClaims();
   // Visitors without a session see the public landing page instead of a sign-in wall.
-  if (!data?.claims && request.nextUrl.pathname === "/") return NextResponse.redirect(new URL("/welcome", request.url));
+  if (!data?.claims && request.nextUrl.pathname === "/" && !PREVIEW) return NextResponse.redirect(new URL("/welcome", request.url));
   return response;
 }
 

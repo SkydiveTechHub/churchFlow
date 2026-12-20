@@ -15,7 +15,7 @@ export default async function OnboardingPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm space-y-4">
-        <p className="text-center font-display text-2xl font-semibold tracking-tight">ChurchFlow</p>
+        <p className="text-center font-brand text-2xl font-semibold tracking-tight">ChurchFlow</p>
         <Card className="p-6">
           <h1 className="mb-1 text-lg font-semibold">Set up your church</h1>
           <p className="mb-4 text-sm text-ink-2">You&apos;ll be its administrator. Add departments and invite your people next.</p>

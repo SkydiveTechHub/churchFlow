@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { cn, initials } from "@/lib/utils";
@@ -8,9 +8,12 @@ import type { User } from "@/lib/types";
 
 /* ---------------- Button ---------------- */
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
   variant?: "primary" | "secondary" | "ghost" | "danger" | "soft";
   size?: "sm" | "md" | "lg";
+  /** Force the busy state. Without it, a button whose onClick returns a promise is busy until it settles. */
+  loading?: boolean;
+  onClick?: (e: MouseEvent<HTMLButtonElement>) => unknown;
 };
 
 const BTN_VARIANT = {
@@ -20,19 +23,51 @@ const BTN_VARIANT = {
   danger: "bg-danger text-white hover:bg-[#9a1f27]",
   soft: "bg-primary-50 text-primary hover:bg-primary-100",
 };
-const BTN_SIZE = { sm: "h-8 px-3 text-[13px] gap-1.5", md: "h-10 px-4 text-sm gap-2", lg: "h-12 px-5 text-base gap-2" };
+const BTN_SIZE = { sm: "h-8 px-3 text-[13px] gap-1.5", md: "h-9 px-3.5 text-sm gap-2", lg: "h-11 px-5 text-[15px] gap-2" };
 
-export function Button({ variant = "secondary", size = "md", className, ...p }: BtnProps) {
+export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={cn("anim-spin", className)}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function Button({ variant = "secondary", size = "md", className, loading, onClick, disabled, children, type = "button", ...p }: BtnProps) {
+  const [pending, setPending] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const busy = loading ?? pending;
+
+  async function handle(e: MouseEvent<HTMLButtonElement>) {
+    if (busy || !onClick) return;
+    const result = onClick(e);
+    if (result && typeof (result as Promise<unknown>).then === "function") {
+      setPending(true);
+      try { await result; } finally { if (mounted.current) setPending(false); }
+    }
+  }
+
   return (
     <button
       {...p}
+      type={type}
+      onClick={handle}
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors disabled:opacity-45 disabled:pointer-events-none select-none",
+        "relative inline-flex select-none items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-45",
+        busy && "pointer-events-none",
         BTN_VARIANT[variant],
         BTN_SIZE[size],
         className,
       )}
-    />
+    >
+      <span className={cn("inline-flex items-center justify-center gap-[inherit]", busy && "invisible")}>{children}</span>
+      {busy && <span className="absolute inset-0 flex items-center justify-center"><Spinner size={size === "lg" ? 18 : 16} /></span>}
+    </button>
   );
 }
 
@@ -61,7 +96,7 @@ export function SectionTitle({ title, hint, action, className }: { title: string
   return (
     <div className={cn("flex items-end justify-between gap-3 mb-3", className)}>
       <div>
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h2>
         {hint && <p className="text-[13px] text-ink-3">{hint}</p>}
       </div>
       {action}
@@ -71,15 +106,21 @@ export function SectionTitle({ title, hint, action, className }: { title: string
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
+    <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="text-xs font-semibold uppercase tracking-wider text-gold mb-1">{eyebrow}</p>}
-        <h1 className="font-display text-[28px] sm:text-[32px] leading-tight font-semibold tracking-tight text-ink">{title}</h1>
-        {subtitle && <p className="text-ink-2 mt-1 text-[15px]">{subtitle}</p>}
+        {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-3">{eyebrow}</p>}
+        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[26px]">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
+}
+
+/* ---------------- Skeleton ---------------- */
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("skeleton", className)} />;
 }
 
 /* ---------------- Badge ---------------- */
@@ -98,7 +139,7 @@ const TONE: Record<Tone, string> = {
 
 export function Badge({ tone = "neutral", icon, children, className }: { tone?: Tone; icon?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium leading-5 whitespace-nowrap", TONE[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium leading-5 whitespace-nowrap", TONE[tone], className)}>
       {icon}
       {children}
     </span>
@@ -157,7 +198,7 @@ export function Progress({ value, tone = "primary", label, className }: { value:
 
 /* ---------------- Inputs ---------------- */
 
-const FIELD = "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+const FIELD = "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
 
 export function Field({ label, hint, children, error }: { label: string; hint?: string; children: (id: string) => ReactNode; error?: string }) {
   const id = useId();
@@ -172,13 +213,13 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
 }
 
 export function TextInput(p: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cn(FIELD, "h-10", p.className)} />;
+  return <input {...p} className={cn(FIELD, "h-9", p.className)} />;
 }
 export function TextArea(p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...p} className={cn(FIELD, "py-2 min-h-[84px] resize-y", p.className)} />;
 }
 export function Select(p: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cn(FIELD, "h-10 pr-8", p.className)} />;
+  return <select {...p} className={cn(FIELD, "h-9 pr-8", p.className)} />;
 }
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -206,12 +247,12 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
       disabled={disabled}
       onClick={onChange}
       className={cn(
-        "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors disabled:opacity-50",
+        "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors disabled:opacity-50",
         checked ? "border-ok bg-ok text-white" : "border-line-strong bg-surface hover:border-primary",
       )}
     >
       {checked && (
-        <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.5l2.5 2.5 4.5-5.5" /></svg>
+        <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 6.5l2.5 2.5 4.5-5.5" /></svg>
       )}
     </button>
   );
@@ -229,7 +270,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors",
+            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
             value === o.value ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink",
           )}
         >
@@ -318,7 +359,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
 
 export function SheetHeader({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   return (
-    <div className="flex items-start gap-3 border-b border-line bg-gradient-to-b from-primary-50 to-surface px-5 py-4">
+    <div className="flex items-start gap-3 border-b border-line bg-surface px-5 py-4">
       <div className="min-w-0 flex-1">{children}</div>
       <button onClick={onClose} aria-label="Close" className="-mr-2 flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-black/5">
         <X size={18} />
@@ -336,7 +377,7 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }: {
       <div className="absolute inset-0 bg-ink/45 anim-fade" onClick={onClose} aria-hidden />
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} className={cn("anim-sheet-up sm:anim-pop relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-surface shadow-pop sm:rounded-2xl", w)}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 className="font-display text-xl font-semibold">{title}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
           <button onClick={onClose} aria-label="Close" className="-mr-2 flex h-9 w-9 items-center justify-center rounded-lg text-ink-2 hover:bg-black/5"><X size={18} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
@@ -351,7 +392,7 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }: {
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface-2 px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary">{icon}</div>
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary">{icon}</div>
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-ink-2">{body}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -366,7 +407,7 @@ export function Stat({ label, value, sub, tone = "neutral", icon, href }: { labe
         <p className="text-[13px] font-medium text-ink-2">{label}</p>
         {icon && <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", TONE[tone])}>{icon}</span>}
       </div>
-      <p className="mt-2 font-display text-3xl font-semibold tabular-nums leading-none">{value}</p>
+      <p className="mt-2 text-[28px] font-semibold tabular-nums leading-none tracking-tight">{value}</p>
       {sub && <p className="mt-1.5 text-xs text-ink-3">{sub}</p>}
     </Card>
   );

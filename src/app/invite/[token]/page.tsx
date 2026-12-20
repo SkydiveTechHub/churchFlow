@@ -16,7 +16,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm space-y-4">
-        <p className="text-center font-display text-2xl font-semibold tracking-tight">ChurchFlow</p>
+        <p className="text-center font-brand text-2xl font-semibold tracking-tight">ChurchFlow</p>
         <Card className="space-y-3 p-6">
           {!invite ? (
             <>

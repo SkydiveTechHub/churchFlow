@@ -21,11 +21,11 @@ export default async function WelcomePage() {
   return (
     <main className="min-h-screen">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-5 py-5">
-        <span className="font-display text-xl font-semibold tracking-tight">ChurchFlow</span>
+        <span className="font-brand text-xl font-semibold tracking-tight">ChurchFlow</span>
         <LinkButton href="/sign-in" variant="ghost">Sign in</LinkButton>
       </header>
       <section className="mx-auto max-w-5xl px-5 pb-12 pt-12 text-center sm:pt-20">
-        <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">One church. Many departments.<br />One coordinated workflow.</h1>
+        <h1 className="font-brand text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">One church. Many departments.<br />One coordinated workflow.</h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-2">ChurchFlow helps your leaders assign work, follow progress and keep every team moving together.</p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <LinkButton href="/sign-up" variant="primary" size="lg">Set up your church</LinkButton>

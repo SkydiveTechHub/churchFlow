@@ -84,7 +84,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <Card className="p-6">
-      <h1 className="mb-4 text-lg font-semibold">{signingUp ? "Create your account" : "Sign in"}</h1>
+      <h1 className="text-xl font-semibold tracking-tight">{signingUp ? "Create your account" : "Welcome back"}</h1>
+      <p className="mb-5 mt-1 text-sm text-ink-2">{signingUp ? "Set up your church or join one you were invited to." : "Sign in to your church workspace."}</p>
       {/* method="post" keeps the password out of the URL if the form submits before hydration */}
       <form method="post" onSubmit={submit} className="space-y-3">
         {signingUp && <Field label="Full name" name="name" autoComplete="name" required />}
@@ -99,8 +100,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         />
         {!signingUp && <p className="text-right text-sm"><Link href="/forgot-password" className="font-medium text-primary hover:underline">Forgot password?</Link></p>}
         {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{error}</p>}
-        <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-          {busy ? "Please wait…" : signingUp ? "Create account" : "Sign in"}
+        <Button type="submit" variant="primary" className="w-full" loading={busy}>
+          {signingUp ? "Create account" : "Sign in"}
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-ink-3">
@@ -156,10 +157,10 @@ export function CreateOrganizationForm() {
 
   return (
     <form method="post" onSubmit={submit} className="space-y-3">
-      <Field label="Organization name" name="name" maxLength={100} required />
+      <Field label="Church name" name="name" maxLength={100} placeholder="e.g. Grace Chapel" required />
       {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{error}</p>}
-      <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-        {busy ? "Creating…" : "Create organization"}
+      <Button type="submit" variant="primary" className="w-full" loading={busy}>
+        Create church
       </Button>
     </form>
   );
@@ -188,11 +189,19 @@ export function AcceptInvitation({ token }: { token: string }) {
   return (
     <>
       {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{error}</p>}
-      <Button variant="primary" className="w-full" onClick={accept} disabled={busy}>
-        {busy ? "Joining…" : "Accept invitation"}
+      <Button variant="primary" className="w-full" onClick={accept} loading={busy}>
+        Accept invitation
       </Button>
     </>
   );
+}
+
+/** Stops pushes to this device, ends the Supabase session and returns to sign-in. */
+export async function signOut() {
+  // Best effort: stop pushes to this device before the session ends.
+  await disablePush().catch(() => {});
+  await supabaseBrowser().auth.signOut();
+  window.location.assign("/sign-in");
 }
 
 export function SignedInAs({ name, email }: { name: string; email: string }) {
@@ -202,17 +211,7 @@ export function SignedInAs({ name, email }: { name: string; email: string }) {
         <span className="block truncate text-sm font-medium">{name}</span>
         <span className="block truncate text-xs text-ink-3">{email}</span>
       </span>
-      <button
-        onClick={async () => {
-          // Best effort: stop pushes to this device before the session ends.
-          await disablePush().catch(() => {});
-          await supabaseBrowser().auth.signOut();
-          window.location.assign("/sign-in");
-        }}
-        className="shrink-0 text-xs font-medium text-primary hover:underline"
-      >
-        Sign out
-      </button>
+      <button onClick={() => void signOut()} className="shrink-0 text-xs font-medium text-primary hover:underline">Sign out</button>
     </div>
   );
 }
@@ -244,7 +243,7 @@ export function ForgotPasswordForm() {
     <form method="post" onSubmit={submit} className="space-y-3">
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{error}</p>}
-      <Button type="submit" variant="primary" className="w-full" disabled={busy}>{busy ? "Sending…" : "Send reset link"}</Button>
+      <Button type="submit" variant="primary" className="w-full" loading={busy}>Send reset link</Button>
     </form>
   );
 }
@@ -275,7 +274,7 @@ export function ResetPasswordForm() {
     <form method="post" onSubmit={submit} className="space-y-3">
       <Field label="New password (at least 8 characters)" name="password" type="password" autoComplete="new-password" minLength={8} required />
       {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{error}</p>}
-      <Button type="submit" variant="primary" className="w-full" disabled={busy}>{busy ? "Saving…" : "Save new password"}</Button>
+      <Button type="submit" variant="primary" className="w-full" loading={busy}>Save new password</Button>
     </form>
   );
 }

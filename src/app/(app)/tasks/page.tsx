@@ -5,8 +5,8 @@ import { CircleDot, Columns3, ListChecks, Plus, Rows3, Search, SearchCheck, Circ
 import { useStore } from "@/lib/store";
 import { useQuickCreate } from "@/components/shell/AppShell";
 import { Button, EmptyState, Segmented, Select, TextInput } from "@/components/ui";
-import { TaskCard } from "@/components/tasks/TaskCard";
-import { Hero, HeroButton, Ring } from "@/components/home/parts";
+import { TaskCard, TaskRow } from "@/components/tasks/TaskCard";
+import { Card, PageHeader } from "@/components/ui";
 import { WorkerTasks } from "@/components/tasks/WorkerTasks";
 import { PRIORITY_ORDER, cn, daysFromNow, isBlocked, isClosed, isMine, isOverdue, userScope } from "@/lib/utils";
 import type { Task, TaskStatus } from "@/lib/types";
@@ -88,19 +88,11 @@ function LeaderTasks() {
 
   return (
     <>
-      <Hero
+      <PageHeader
         eyebrow={team ? "Your area" : "Assigned to you"}
         title={team ? "Team tasks" : "My tasks"}
         subtitle={overdueN ? `${openN} open, ${overdueN} overdue. Clear the overdue ones first.` : openN ? `${openN} open. Nothing is overdue.` : "No open tasks. Nicely done."}
-        actions={isLeader ? <HeroButton solid onClick={() => openTask()}><Plus size={16} />New task</HeroButton> : undefined}
-        aside={
-          <div className="flex items-center gap-4 rounded-2xl bg-white/10 p-4 ring-1 ring-inset ring-white/20 backdrop-blur-sm">
-            <Ring value={donePct} size={72} stroke={7} onDark label="Tasks completed">
-              <span className="font-display text-xl font-semibold leading-none">{Math.round(donePct)}%</span>
-            </Ring>
-            <div><p className="text-sm font-semibold">Completed</p><p className="text-[13px] text-white/75">{live.length - openN} of {live.length} tasks</p></div>
-          </div>
-        }
+        actions={isLeader ? <Button variant="primary" onClick={() => openTask()}><Plus size={16} />New task</Button> : undefined}
       />
 
       {/* Controls */}
@@ -115,7 +107,7 @@ function LeaderTasks() {
           const active = filter === c.v;
           const hot = n > 0 && (c.v === "overdue" || c.v === "blocked");
           return (
-            <button key={c.v} onClick={() => setFilter(c.v)} aria-pressed={active} className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", active ? "border-primary bg-primary text-white shadow-sm" : hot ? "border-danger/30 bg-danger-50 text-danger hover:bg-danger-50/70" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2")}>
+            <button key={c.v} onClick={() => setFilter(c.v)} aria-pressed={active} className={cn("inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border px-3 text-[13px] font-medium transition-colors", active ? "border-primary bg-primary text-white" : hot ? "border-danger/30 bg-danger-50 text-danger" : "border-line-strong bg-surface text-ink-2 hover:bg-surface-2")}>
               {c.label}
               <span className={cn("rounded-full px-1.5 text-xs tabular-nums", active ? "bg-white/20 text-white" : hot ? "bg-danger/10" : "bg-black/5 text-ink-3")}>{n}</span>
             </button>
@@ -123,7 +115,7 @@ function LeaderTasks() {
         })}
       </div>
 
-      <div className="mb-6 grid gap-2 sm:grid-cols-[1fr_200px]">
+      <div className="mb-5 grid gap-2 sm:grid-cols-[1fr_200px]">
         <div className="relative"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" /><TextInput aria-label="Search tasks" placeholder="Search tasks" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" /></div>
         <Select aria-label="Filter by team" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">All teams</option>{unitsInUse.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select>
       </div>
@@ -147,8 +139,8 @@ function LeaderTasks() {
           {COLUMNS.filter((c) => c.status !== "completed" || filter === "completed").map((c) => {
             const list = filtered.filter((t) => t.status === c.status);
             return (
-              <section key={c.status} aria-label={c.label} className="w-[310px] shrink-0 rounded-2xl bg-black/[0.035] p-2.5">
-                <h2 className={cn("mb-2.5 flex items-center gap-2 px-1.5 pt-1 text-[13px] font-semibold", c.tone)}>{c.icon}{c.label}<span className="rounded-full bg-white px-2 text-xs tabular-nums text-ink-2">{list.length}</span></h2>
+              <section key={c.status} aria-label={c.label} className="w-[300px] shrink-0 rounded-xl bg-black/[0.04] p-2.5">
+                <h2 className={cn("mb-2.5 flex items-center gap-2 px-1.5 pt-1 text-[13px] font-semibold", c.tone)}>{c.icon}{c.label}<span className="rounded-md bg-white px-1.5 text-xs tabular-nums text-ink-2">{list.length}</span></h2>
                 <div className="space-y-2.5">
                   {list.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee={showAssignee} />)}
                   {!list.length && <p className="rounded-xl border border-dashed border-line-strong px-3 py-6 text-center text-xs text-ink-3">Nothing here</p>}
@@ -158,17 +150,17 @@ function LeaderTasks() {
           })}
         </div>
       ) : flat ? (
-        <div className="grid gap-3 lg:grid-cols-2">{filtered.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee={showAssignee} />)}</div>
+        <Card className="divide-y divide-line overflow-hidden">{filtered.map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} showAssignee={showAssignee} />)}</Card>
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-6">
           {grouped.map(({ b, list }) => (
             <section key={b} aria-label={b}>
-              <h2 className="mb-3 flex items-center gap-2.5 font-display text-lg font-semibold">
-                <span className={cn("h-2.5 w-2.5 rounded-full", b === "Overdue" ? "bg-danger" : b === "Today" ? "bg-gold" : "bg-primary/50")} aria-hidden />
+              <h2 className="mb-2 flex items-center gap-2 text-[13px] font-semibold">
+                <span className={cn("h-2 w-2 rounded-full", b === "Overdue" ? "bg-danger" : b === "Today" ? "bg-gold" : "bg-primary/50")} aria-hidden />
                 {b}
-                <span className="rounded-full bg-black/5 px-2 font-sans text-xs font-semibold tabular-nums text-ink-2">{list.length}</span>
+                <span className="rounded-md bg-black/5 px-1.5 text-xs font-medium tabular-nums text-ink-2">{list.length}</span>
               </h2>
-              <div className="grid gap-3 lg:grid-cols-2">{list.map((t) => <TaskCard key={t.id} task={t} onOpen={openDetail} showAssignee={showAssignee} />)}</div>
+              <Card className="divide-y divide-line overflow-hidden">{list.map((t) => <TaskRow key={t.id} task={t} onOpen={openDetail} showAssignee={showAssignee} />)}</Card>
             </section>
           ))}
         </div>

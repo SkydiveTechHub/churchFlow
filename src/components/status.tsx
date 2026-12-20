@@ -15,6 +15,21 @@ const S_ICON: Record<TaskStatus, React.ReactNode> = {
   returned: <RotateCcw size={12} />, cancelled: <XCircle size={12} />, skipped: <Ban size={12} />,
 };
 
+/** Compact status glyph for dense lists: shape + colour, never colour alone. */
+export function StatusIcon({ status, size = 18 }: { status: TaskStatus; size?: number }) {
+  const map: Record<TaskStatus, { icon: React.ReactNode; cls: string }> = {
+    not_started: { icon: <Circle size={size} />, cls: "text-ink-3" },
+    in_progress: { icon: <CircleDot size={size} />, cls: "text-info" },
+    submitted: { icon: <SearchCheck size={size} />, cls: "text-violet" },
+    completed: { icon: <CheckCircle2 size={size} />, cls: "text-ok" },
+    returned: { icon: <RotateCcw size={size} />, cls: "text-warn" },
+    cancelled: { icon: <XCircle size={size} />, cls: "text-ink-3" },
+    skipped: { icon: <Ban size={size} />, cls: "text-ink-3" },
+  };
+  const m = map[status];
+  return <span className={m.cls} title={STATUS_LABEL[status]} aria-label={STATUS_LABEL[status]}>{m.icon}</span>;
+}
+
 export function StatusBadge({ status }: { status: TaskStatus }) {
   return <Badge tone={S_TONE[status]} icon={S_ICON[status]}>{STATUS_LABEL[status]}</Badge>;
 }

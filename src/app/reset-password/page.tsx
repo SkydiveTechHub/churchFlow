@@ -12,7 +12,7 @@ export default async function ResetPasswordPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
-        <p className="mb-6 text-center font-display text-2xl font-semibold tracking-tight">ChurchFlow</p>
+        <p className="mb-6 text-center font-brand text-2xl font-semibold tracking-tight">ChurchFlow</p>
         <Card className="p-6">
           <h1 className="mb-4 text-lg font-semibold">Choose a new password</h1>
           <ResetPasswordForm />

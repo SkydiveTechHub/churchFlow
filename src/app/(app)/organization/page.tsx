@@ -120,13 +120,13 @@ export default function OrganizationPage() {
         </div>
       </div>
 
-      <Modal open={dlg === "add"} onClose={closeDlg} title={`Add under ${unit.name}`} size="sm" footer={<><Button onClick={closeDlg}>Cancel</Button><Button variant="primary" disabled={!name.trim()} onClick={() => { s.addUnit(name.trim(), sel); closeDlg(); }}>Add</Button></>}>
+      <Modal open={dlg === "add"} onClose={closeDlg} title={`Add under ${unit.name}`} size="sm" footer={<><Button onClick={closeDlg}>Cancel</Button><Button variant="primary" disabled={!name.trim()} onClick={async () => { const r = await s.addUnit(name.trim(), sel); if (r?.ok !== false) closeDlg(); }}>Add</Button></>}>
         <Field label="Name">{(id) => <TextInput id={id} data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Media" />}</Field>
       </Modal>
-      <Modal open={dlg === "rename"} onClose={closeDlg} title="Rename" size="sm" footer={<><Button onClick={closeDlg}>Cancel</Button><Button variant="primary" disabled={!name.trim()} onClick={() => { s.renameUnit(sel, name.trim()); closeDlg(); }}>Save</Button></>}>
+      <Modal open={dlg === "rename"} onClose={closeDlg} title="Rename" size="sm" footer={<><Button onClick={closeDlg}>Cancel</Button><Button variant="primary" disabled={!name.trim()} onClick={async () => { const r = await s.renameUnit(sel, name.trim()); if (r?.ok !== false) closeDlg(); }}>Save</Button></>}>
         <Field label="Name">{(id) => <TextInput id={id} data-autofocus value={name} onChange={(e) => setName(e.target.value)} />}</Field>
       </Modal>
-      <Modal open={dlg === "archive"} onClose={closeDlg} title={`Archive ${unit.name}?`} size="sm" footer={<><Button onClick={closeDlg}>Keep</Button><Button variant="danger" onClick={() => { s.archiveUnit(sel); closeDlg(); }}>Archive</Button></>}>
+      <Modal open={dlg === "archive"} onClose={closeDlg} title={`Archive ${unit.name}?`} size="sm" footer={<><Button onClick={closeDlg}>Keep</Button><Button variant="danger" onClick={async () => { const r = await s.archiveUnit(sel); if (r?.ok !== false) closeDlg(); }}>Archive</Button></>}>
         <p className="text-sm text-ink-2">It will disappear from pickers and new assignments, but all history stays. There&apos;s no undo yet.</p>
       </Modal>
       <Modal open={dlg === "assign"} onClose={closeDlg} title={`Assign to ${unit.name}`} size="sm" footer={<><Button onClick={closeDlg}>Cancel</Button><Button variant="primary" disabled={!person} onClick={async () => { if ((await s.assignMember(person, sel, role)).ok) closeDlg(); }}>Assign</Button></>}>
