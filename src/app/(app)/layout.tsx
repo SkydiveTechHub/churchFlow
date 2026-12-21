@@ -11,6 +11,19 @@ import type { Role } from "@/lib/types";
 /** Design preview with sample data: only with UI_PREVIEW=1 and never in production. */
 const PREVIEW = process.env.UI_PREVIEW === "1" && process.env.NODE_ENV !== "production";
 
+/** The pooler occasionally cancels the first query on a cold connection (57014). A second try on a warm one succeeds. */
+async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const code = (e as { cause?: { code?: string }; code?: string }).cause?.code ?? (e as { code?: string }).code;
+      const transient = code === "57014" || code === "ETIMEDOUT" || code === "ECONNRESET" || code === "CONNECTION_CLOSED" || code === "CONNECT_TIMEOUT";
+      if (!transient || i >= attempts) throw e;
+    }
+  }
+}
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   if (PREVIEW) {
     const role = ((await cookies()).get("preview-role")?.value ?? "admin") as Role;
@@ -27,8 +40,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   let viewer: Awaited<ReturnType<typeof getViewer>>;
   let snapshot: Awaited<ReturnType<typeof loadSnapshot>> | undefined;
   try {
-    viewer = await getViewer();
-    if (viewer.units.length) snapshot = await loadSnapshot(viewer);
+    ({ viewer, snapshot } = await withRetry(async () => {
+      const v = await getViewer();
+      return { viewer: v, snapshot: v.units.length ? await loadSnapshot(v) : undefined };
+    }));
   } catch (e) {
     // Next hides server errors in production. Show a safe summary so a bad deployment can be diagnosed on screen.
     console.error("[app layout] failed to load", e);
