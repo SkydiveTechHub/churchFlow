@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Snapshot } from "@/server/snapshot";
-import type { ChurchEvent, Evidence, Priority, EvidencePolicy, Role, RsvpResponse, Task, User, WorkflowTemplate } from "./types";
+import type { ChurchEvent, Evidence, Priority, EvidencePolicy, Role, RsvpResponse, Task, TemplateStep, User, WorkflowTemplate } from "./types";
 
 export interface Toast {
   id: number;
@@ -37,6 +37,16 @@ export interface TemplateDraft {
   description: string;
   status: WorkflowTemplate["status"];
   stages: string[];
+  steps: TemplateStep[];
+  parts: string[];
+  links: { from: string; to: string; deliverable: string }[];
+}
+export interface StartWorkflow {
+  templateId: string;
+  name: string;
+  description: string;
+  /** When the work happens (ISO). Each step's due date is counted from here. */
+  date: string;
 }
 export interface WorkflowDraft {
   id?: string;
@@ -54,6 +64,8 @@ interface Store extends Pick<Snapshot, "role" | "users" | "units" | "tasks" | "n
   /* templates and workflows */
   saveTemplate: (t: TemplateDraft) => Promise<Result>;
   deleteTemplate: (id: string) => Promise<Result>;
+  /** Creates a workflow, and a task for every step of the template. Resolves with the new workflow's id. */
+  startWorkflow: (w: StartWorkflow) => Promise<Result>;
   saveWorkflow: (w: WorkflowDraft) => Promise<Result>;
   deleteWorkflow: (id: string) => Promise<Result>;
   /** True while a change is being saved or the screen is refreshing from the server. */
@@ -139,17 +151,21 @@ export function StoreProvider({ snapshot, children }: { snapshot: Snapshot; chil
 
   async function sendInner(url: string, body: unknown, success?: string): Promise<Result> {
     let result: Result;
-    if (snapshot.preview) {
+    if ((snapshot as { preview?: boolean }).preview) {
       // Design preview: pretend the server took a moment and succeeded.
       await new Promise((r) => setTimeout(r, 900));
       if (success) toast(success);
       return { ok: true };
     }
     try {
-      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (res.status === 401) {
-        window.location.assign("/sign-in");
-        return { ok: false, error: "Please sign in." };
+      // redirect: "manual" so a session that has expired (401, or a 307 to the sign-in page) is detected, not silently followed.
+      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), redirect: "manual" });
+      if (res.status === 401 || res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
+        const error = "Your session has ended. Signing you out…";
+        toast(error, "warning");
+        // End the session on the server too (clears the cookies), so sign-in doesn't bounce straight back here.
+        void fetch("/auth/signout", { method: "POST" }).catch(() => {}).finally(() => window.location.assign("/sign-in"));
+        return { ok: false, error };
       }
       const json = await res.json();
       result = json.ok ? { ok: true, data: json.data } : { ok: false, error: json.error };
@@ -221,6 +237,7 @@ export function StoreProvider({ snapshot, children }: { snapshot: Snapshot; chil
     extendDue: (id, due, reason) => act(id, { action: "setDue", due, reason }, "Deadline updated"),
     saveTemplate: ({ id, version, ...t }) => send("/api/templates", id ? { action: "update", id, version, ...t } : { action: "create", ...t }, "Template saved"),
     deleteTemplate: (id) => send("/api/templates", { action: "delete", id }, "Template deleted"),
+    startWorkflow: (w) => send("/api/workflows", { action: "start", ...w }, "Workflow started"),
     saveWorkflow: ({ id, version, templateId, ...w }) => send("/api/workflows", id ? { action: "update", id, version, ...w } : { action: "create", templateId, ...w }, "Workflow saved"),
     deleteWorkflow: (id) => send("/api/workflows", { action: "delete", id }, "Workflow deleted. Its tasks were kept."),
     respond: () => ({ ok: false, error: EVENTS_UNAVAILABLE }),

@@ -85,6 +85,20 @@
       "when": 1797722019445,
       "tag": "0011_multi_church",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797894287149,
+      "tag": "0012_template_steps",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797895122915,
+      "tag": "0013_department_workflows",
+      "breakpoints": true
     }
   ]
 }

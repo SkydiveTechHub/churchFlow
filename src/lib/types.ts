@@ -199,8 +199,27 @@ export interface Handoff {
   link?: string;
 }
 
+/** A handoff between two departments in a master workflow: one team's step delivers something another team's step needs. */
+export interface WorkflowLink {
+  id: string;
+  deliverable: string;
+  fromTaskId: string;
+  toTaskId: string;
+  fromTitle: string;
+  toTitle: string;
+  fromUnitId: string;
+  toUnitId: string;
+  fromStatus: TaskStatus;
+  toStatus: TaskStatus;
+  fromDue: string;
+}
+
 export interface Workflow {
   id: string;
+  /** Set on a department's workflow: the master workflow it belongs to. */
+  parentId?: string;
+  /** Handoffs between departments (on a master workflow). */
+  links: WorkflowLink[];
   name: string;
   description: string;
   eventId?: string;
@@ -214,6 +233,26 @@ export interface Workflow {
   canEdit: boolean;
 }
 
+/** One piece of work a template creates when a workflow is started from it. */
+export interface TemplateStep {
+  /** Stable within the template; other steps refer to it in `dependsOn`. */
+  key: string;
+  title: string;
+  instructions: string;
+  /** Index into the template's stages. */
+  stage: number;
+  /** The team that does it. */
+  unitId?: string;
+  /** Hours from the workflow's date; negative is before it. */
+  dueOffsetHours: number;
+  priority: Priority;
+  evidencePolicy: EvidencePolicy;
+  requiresVerification: boolean;
+  critical: boolean;
+  checklist: string[];
+  dependsOn: string[];
+}
+
 export interface WorkflowTemplate {
   id: string;
   name: string;
@@ -221,6 +260,11 @@ export interface WorkflowTemplate {
   version: number;
   status: "published" | "draft" | "retired";
   stages: string[];
+  steps: TemplateStep[];
+  /** A combined plan lists the templates it is made of, one per department. */
+  parts: string[];
+  /** A combined plan's handoffs: step `from` (in one department) delivers to step `to` (in another). */
+  links: { id: string; from: string; to: string; deliverable: string }[];
   updatedAt: string;
   createdByAdmin: boolean;
   /** Set by the server. */

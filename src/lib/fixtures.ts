@@ -75,12 +75,12 @@ export function previewSnapshot(role: Role): Snapshot {
       { id: "n3", kind: "blocker", title: "Blocker: Update church website", body: "Waiting for the final schedule from the pastor", at: at(-2), href: "/tasks?task=t5", read: true, forUserId: meId },
     ],
     templates: [
-      { id: "tp1", name: "Sunday service", description: "Weekly checklist from preparation to follow-up.", version: 3, status: "published", stages: ["Plan", "Prepare", "Run", "Follow up"], updatedAt: at(-6), createdByAdmin: true, canEdit: role === "admin" },
-      { id: "tp2", name: "Outreach event", description: "", version: 1, status: "draft", stages: ["Permissions", "Promotion", "Event day"], updatedAt: at(-2), createdByAdmin: false, canEdit: true },
+      { id: "tp1", name: "Sunday service", description: "Weekly checklist from preparation to follow-up.", version: 3, status: "published", stages: ["Plan", "Prepare", "Run", "Follow up"], steps: [], parts: [], links: [], updatedAt: at(-6), createdByAdmin: true, canEdit: role === "admin" },
+      { id: "tp2", name: "Outreach event", description: "", version: 1, status: "draft", stages: ["Permissions", "Promotion", "Event day"], steps: [], parts: [], links: [], updatedAt: at(-2), createdByAdmin: false, canEdit: true },
     ],
     workflows: [
       { id: "w1", name: "Christmas carol service", description: "Everything needed for the carol service.", templateName: "Sunday service", templateVersion: 3, version: 1, createdByAdmin: true, canEdit: true,
-        stages: [{ name: "Prepare", taskIds: ["t1", "t5"] }, { name: "Run", taskIds: ["t9"] }], handoffs: [] },
+        stages: [{ name: "Prepare", taskIds: ["t1", "t5"] }, { name: "Run", taskIds: ["t9"] }], handoffs: [], links: [] },
     ],
     canAuthor: role !== "worker",
     invitations: role === "admin" ? [{ id: "i1", unitId: "welcome", email: "new.volunteer@example.org", reusable: false, role: "worker", expiresAt: at(5) }] : [],

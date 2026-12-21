@@ -86,6 +86,23 @@ export function WorkflowForm({ workflow, onClose }: { workflow?: Workflow; onClo
   );
 }
 
+/** A master workflow only has a delete action: its departments are edited on their own pages. */
+export function MasterActions({ workflow }: { workflow: Workflow }) {
+  const { deleteWorkflow } = useStore();
+  const router = useRouter();
+  return (
+    <DeleteButton
+      title="Delete this workflow and its departments?"
+      body={`“${workflow.name}” and the workflows of all its departments will be removed. Their tasks are kept.`}
+      onDelete={async () => {
+        const result = await deleteWorkflow(workflow.id);
+        if (result.ok) router.push("/workflows");
+        return result;
+      }}
+    />
+  );
+}
+
 export function WorkflowActions({ workflow }: { workflow: Workflow }) {
   const { deleteWorkflow } = useStore();
   const router = useRouter();

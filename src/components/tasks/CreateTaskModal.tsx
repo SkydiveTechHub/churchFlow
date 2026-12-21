@@ -26,13 +26,15 @@ function Form({ onClose }: { onClose: () => void }) {
   const [verify, setVerify] = useState(false);
   const [critical, setCritical] = useState(false);
   const [checklist, setChecklist] = useState("");
-  const [err, setErr] = useState<string | undefined>();
+  const [err, setErr] = useState<string | undefined>(); // problem with the title field
+  const [formErr, setFormErr] = useState<string | undefined>(); // problem saving (server/session)
   const [saving, setSaving] = useState(false);
 
   async function submit() {
     if (!title.trim()) { setErr("Give the task a short title."); return; }
     if (kind === "team" && !team) { setErr("Add a team under Organization first, or assign a person."); return; }
     if (!due) { setErr("Pick a due date."); return; }
+    setFormErr(undefined);
     setSaving(true);
     const result = await createTask({
       title: title.trim(),
@@ -47,7 +49,7 @@ function Form({ onClose }: { onClose: () => void }) {
     });
     setSaving(false);
     if (result.ok) onClose();
-    else setErr(result.error);
+    else setFormErr(result.error);
   }
 
   return (
@@ -56,7 +58,13 @@ function Form({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title="New task"
       size="lg"
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={submit} disabled={saving}>{saving ? "Saving…" : "Create task"}</Button></>}
+      footer={
+        <>
+          {formErr && <p role="alert" className="w-full rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{formErr}</p>}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={submit} disabled={saving}>{saving ? "Saving…" : "Create task"}</Button>
+        </>
+      }
     >
       <div className="space-y-4">
         <Field label="What needs to be done?" error={err}>

@@ -7,9 +7,9 @@ import { useStore } from "@/lib/store";
 import { useQuickCreate } from "@/components/shell/AppShell";
 import { Avatar, Badge, Card, EmptyState, Progress, SectionTitle } from "@/components/ui";
 import { StatusBadge } from "@/components/status";
-import { activeBlocker, assigneeLabel, cn, dueLabel, isBlocked, isOverdue, isWaiting, waitingOn } from "@/lib/utils";
-import type { Task } from "@/lib/types";
-import { WorkflowActions } from "@/components/plans/WorkflowForm";
+import { activeBlocker, assigneeLabel, cn, dueLabel, handoffState, isBlocked, isOverdue, isWaiting, waitingOn } from "@/lib/utils";
+import type { Task, Workflow } from "@/lib/types";
+import { MasterActions, WorkflowActions } from "@/components/plans/WorkflowForm";
 
 export default function WorkflowDetail() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +18,10 @@ export default function WorkflowDetail() {
   const w = workflows.find((x) => x.id === id);
   if (!w) return <EmptyState icon={<ShieldAlert size={22} />} title="Workflow not found" body="It may have been removed." action={<Link href="/workflows" className="text-primary">Back to workflows</Link>} />;
 
+  const departments = workflows.filter((c) => c.parentId === w.id);
+  if (departments.length) return <MasterView master={w} departments={departments} />;
+  const parent = w.parentId ? workflows.find((x) => x.id === w.parentId) : undefined;
+
   const get = (tid: string) => tasks.find((t) => t.id === tid)!;
   const all = w.stages.flatMap((s) => s.taskIds).map(get).filter(Boolean);
   const done = all.filter((t) => t.status === "completed").length;
@@ -25,7 +29,7 @@ export default function WorkflowDetail() {
 
   return (
     <>
-      <Link href="/workflows" className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink"><ArrowLeft size={14} />Workflows</Link>
+      <Link href={parent ? `/workflows/${parent.id}` : "/workflows"} className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink"><ArrowLeft size={14} />{parent ? parent.name : "Workflows"}</Link>
       <header className="mb-6">
         <div className="mb-1.5 flex flex-wrap gap-1.5">{w.templateName && <Badge tone="primary">{w.templateName} · v{w.templateVersion}</Badge>}{w.createdByAdmin && <Badge tone="gold">Admin</Badge>}</div>
         <h1 className="font-display text-[30px] font-semibold leading-tight tracking-tight">{w.name}</h1>
@@ -109,5 +113,78 @@ function StepCard({ task, isCurrent, onOpen }: { task: Task; isCurrent: boolean;
       {waiting && wait && <p className="mt-1.5 text-[12px] text-ink-3">Starts after “{wait.title}”</p>}
       {blocked && <p className="mt-1.5 text-[12px] text-warn">{activeBlocker(task)?.reason}</p>}
     </button>
+  );
+}
+
+/** A master workflow (e.g. "Sunday service"): its departments, and what they hand to each other. */
+function MasterView({ master, departments }: { master: Workflow; departments: Workflow[] }) {
+  const { tasks, units } = useStore();
+  const get = (tid: string) => tasks.find((t) => t.id === tid);
+  const tasksOf = (w: Workflow) => w.stages.flatMap((s) => s.taskIds).map(get).filter((t): t is Task => !!t);
+  const all = departments.flatMap(tasksOf);
+  const done = all.filter((t) => t.status === "completed").length;
+  const late = master.links.filter((l) => handoffState(l) === "late").length;
+  const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? "A team";
+
+  return (
+    <>
+      <Link href="/workflows" className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-ink-2 hover:text-ink"><ArrowLeft size={14} />Workflows</Link>
+      <header className="mb-6">
+        <div className="mb-1.5 flex flex-wrap gap-1.5">{master.templateName && <Badge tone="primary">{master.templateName} · v{master.templateVersion}</Badge>}<Badge tone="neutral">{departments.length} departments</Badge></div>
+        <h1 className="font-display text-[30px] font-semibold leading-tight tracking-tight">{master.name}</h1>
+        {master.description && <p className="mt-1 text-ink-2">{master.description}</p>}
+        <div className="mt-4 max-w-md"><div className="mb-1.5 flex justify-between text-[13px]"><span className="text-ink-2">{done} of {all.length} tasks complete</span><span className="font-medium tabular-nums">{all.length ? Math.round((done / all.length) * 100) : 0}%</span></div><Progress value={all.length ? (done / all.length) * 100 : 0} label="Overall progress" /></div>
+        {late > 0 && <p className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-danger-50 px-3 py-1.5 text-[13px] font-medium text-danger"><Clock size={14} />{late} handoff{late === 1 ? " is" : "s are"} late</p>}
+        {master.canEdit && <div className="mt-4"><MasterActions workflow={master} /></div>}
+      </header>
+
+      <SectionTitle title="Departments" hint="Each department runs its own workflow. Open one to see its tasks." />
+      <div className="mb-8 grid gap-4 md:grid-cols-2">
+        {departments.map((d) => {
+          const ts = tasksOf(d);
+          const finished = ts.filter((t) => t.status === "completed").length;
+          const overdue = ts.filter(isOverdue).length;
+          const waiting = ts.filter((t) => isWaiting(t, tasks)).length;
+          const blocked = ts.filter(isBlocked).length;
+          return (
+            <Link key={d.id} href={`/workflows/${d.id}`}>
+              <Card className="h-full p-4 transition-shadow hover:shadow-md">
+                <p className="font-semibold">{d.name}</p>
+                <Progress value={ts.length ? (finished / ts.length) * 100 : 0} className="mt-3" label={`${d.name} progress`} />
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  <span className="text-ink-2">{finished} of {ts.length} done</span>
+                  {waiting > 0 && <span className="text-ink-2">{waiting} waiting on others</span>}
+                  {overdue > 0 && <span className="font-medium text-danger">{overdue} overdue</span>}
+                  {blocked > 0 && <span className="font-medium text-warn">{blocked} blocked</span>}
+                </div>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+
+      <SectionTitle title="Handoffs between teams" hint="What one team needs from another. The waiting task unlocks when the sender finishes." />
+      {master.links.length ? (
+        <div className="space-y-3">
+          {master.links.map((l) => {
+            const state = handoffState(l);
+            return (
+              <Card key={l.id} className={cn("p-4", state === "late" && "border-danger/30")}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", state === "late" ? "bg-danger-50 text-danger" : state === "delivered" ? "bg-ok-50 text-ok" : "bg-black/[0.05] text-ink-2")}>{state === "delivered" ? <PackageCheck size={18} /> : <Truck size={18} />}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{l.deliverable}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-2">{unitName(l.fromUnitId)} <span className="text-ink-3">“{l.fromTitle}”</span><ArrowRight size={12} />{unitName(l.toUnitId)} <span className="text-ink-3">“{l.toTitle}”</span></p>
+                  </div>
+                  <Badge tone={state === "late" ? "danger" : state === "delivered" ? "ok" : "neutral"} icon={state === "late" ? <Clock size={12} /> : state === "delivered" ? <CheckCircle2 size={12} /> : <Lock size={12} />}>
+                    {state === "late" ? `Late · was due ${dueLabel(l.fromDue)}` : state === "delivered" ? "Handed over" : `Due ${dueLabel(l.fromDue)}`}
+                  </Badge>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      ) : <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-3">No handoffs you&apos;re involved in. Departments run independently.</p>}
+    </>
   );
 }

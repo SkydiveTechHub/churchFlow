@@ -6,6 +6,7 @@ import type {
   Task,
   TaskStatus,
   User,
+  WorkflowLink,
 } from "./types";
 
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -107,6 +108,12 @@ const DONE: TaskStatus[] = ["completed", "cancelled", "skipped"];
 export const isClosed = (t: Task) => DONE.includes(t.status);
 
 export const isOverdue = (t: Task) => !isClosed(t) && t.status !== "submitted" && new Date(t.due).getTime() < nowMs();
+/** Where a handoff between departments stands: handed over, late (the sender is past due), or still waiting. */
+export function handoffState(l: Pick<WorkflowLink, "fromStatus" | "fromDue">): "delivered" | "late" | "waiting" {
+  if (l.fromStatus === "completed") return "delivered";
+  if (l.fromStatus !== "cancelled" && l.fromStatus !== "skipped" && new Date(l.fromDue).getTime() < nowMs()) return "late";
+  return "waiting";
+}
 export const activeBlocker = (t: Task) => t.blockers.find((b) => !b.resolvedAt);
 export const isBlocked = (t: Task) => !!activeBlocker(t) && !isClosed(t);
 

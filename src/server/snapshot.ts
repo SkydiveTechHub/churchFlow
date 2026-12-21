@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray, or } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { AppNotification, OrgUnit, Task, User } from "@/lib/types";
 import type { Viewer } from "./viewer";
@@ -12,28 +12,19 @@ const iso = (d: Date) => d.toISOString();
 export async function listTasks(viewer: Viewer): Promise<Task[]> {
   // Filtering in memory is fine at one church's scale; move into SQL if task counts reach the thousands.
   if (!viewer.units.length) return [];
-  const s = schema;
-  const unitIds = viewer.units.map((u) => u.id);
-  const inOrg = inArray(s.tasks.unitId, unitIds);
-  // One round trip: tasks and all their children are read together, then trimmed to what this person may see.
-  const [all, allDeps, allItems, allEvidence, allBlockers, allComments, allActivity] = await Promise.all([
-    db.select().from(s.tasks).where(inOrg).orderBy(desc(s.tasks.createdAt)),
-    db.select({ r: s.taskDependencies }).from(s.taskDependencies).innerJoin(s.tasks, eq(s.tasks.id, s.taskDependencies.taskId)).where(inOrg),
-    db.select({ r: s.checklistItems }).from(s.checklistItems).innerJoin(s.tasks, eq(s.tasks.id, s.checklistItems.taskId)).where(inOrg).orderBy(asc(s.checklistItems.position)),
-    db.select({ r: s.taskEvidence }).from(s.taskEvidence).innerJoin(s.tasks, eq(s.tasks.id, s.taskEvidence.taskId)).where(inOrg).orderBy(asc(s.taskEvidence.at)),
-    db.select({ r: s.taskBlockers }).from(s.taskBlockers).innerJoin(s.tasks, eq(s.tasks.id, s.taskBlockers.taskId)).where(inOrg).orderBy(asc(s.taskBlockers.since)),
-    db.select({ r: s.taskComments }).from(s.taskComments).innerJoin(s.tasks, eq(s.tasks.id, s.taskComments.taskId)).where(inOrg).orderBy(asc(s.taskComments.at)),
-    db.select({ r: s.taskActivity }).from(s.taskActivity).innerJoin(s.tasks, eq(s.tasks.id, s.taskActivity.taskId)).where(inOrg).orderBy(asc(s.taskActivity.at)),
-  ]);
-  const rows = all.filter((t) => viewer.canView(t));
+  const inOrg = inArray(schema.tasks.unitId, viewer.units.map((u) => u.id));
+  const rows = (await db.select().from(schema.tasks).where(inOrg).orderBy(desc(schema.tasks.createdAt))).filter((t) => viewer.canView(t));
   if (!rows.length) return [];
-  const seen = new Set(rows.map((t) => t.id));
-  const deps = allDeps.map((x) => x.r).filter((x) => seen.has(x.taskId));
-  const items = allItems.map((x) => x.r).filter((x) => seen.has(x.taskId));
-  const evidence = allEvidence.map((x) => x.r).filter((x) => seen.has(x.taskId));
-  const blockers = allBlockers.map((x) => x.r).filter((x) => seen.has(x.taskId));
-  const comments = allComments.map((x) => x.r).filter((x) => seen.has(x.taskId));
-  const activity = allActivity.map((x) => x.r).filter((x) => seen.has(x.taskId));
+  const ids = rows.map((t) => t.id);
+  const s = schema;
+  const [deps, items, evidence, blockers, comments, activity] = await Promise.all([
+    db.select().from(s.taskDependencies).where(inArray(s.taskDependencies.taskId, ids)),
+    db.select().from(s.checklistItems).where(inArray(s.checklistItems.taskId, ids)).orderBy(asc(s.checklistItems.position)),
+    db.select().from(s.taskEvidence).where(inArray(s.taskEvidence.taskId, ids)).orderBy(asc(s.taskEvidence.at)),
+    db.select().from(s.taskBlockers).where(inArray(s.taskBlockers.taskId, ids)).orderBy(asc(s.taskBlockers.since)),
+    db.select().from(s.taskComments).where(inArray(s.taskComments.taskId, ids)).orderBy(asc(s.taskComments.at)),
+    db.select().from(s.taskActivity).where(inArray(s.taskActivity.taskId, ids)).orderBy(asc(s.taskActivity.at)),
+  ]);
   const of = <T extends { taskId: string }>(list: T[], id: string) => list.filter((x) => x.taskId === id);
 
   return rows.map((t) => ({
@@ -80,23 +71,17 @@ export async function listTasks(viewer: Viewer): Promise<Task[]> {
 
 export async function loadSnapshot(viewer: Viewer) {
   const orgIds = viewer.units.map((u) => u.id);
-  // Everything in one parallel batch: a single database round trip of wall time.
-  const [membershipRows, members, noteRows, readRows, tasks, templates, workflows, invitations] = await Promise.all([
+  const [membershipRows, noteRows, readRows, tasks] = await Promise.all([
     db.select().from(schema.memberships).where(inArray(schema.memberships.unitId, orgIds)),
-    db
-      .select()
-      .from(schema.users)
-      .where(or(eq(schema.users.id, viewer.id), inArray(schema.users.id, db.select({ u: schema.memberships.userId }).from(schema.memberships).where(inArray(schema.memberships.unitId, orgIds)))))
-      .orderBy(asc(schema.users.name)),
     db.select().from(schema.notifications).where(eq(schema.notifications.forUserId, viewer.id)).orderBy(desc(schema.notifications.at)).limit(100),
     db.select().from(schema.notificationReads).where(eq(schema.notificationReads.userId, viewer.id)),
     listTasks(viewer),
-    listTemplates(viewer),
-    listWorkflows(viewer),
-    listInvitations(viewer),
   ]);
 
+  // Only people in the viewer's organization are ever read or sent to the browser.
   const orgMemberships = membershipRows;
+  const memberIds = [...new Set([viewer.id, ...orgMemberships.map((m) => m.userId)])];
+  const members = await db.select().from(schema.users).where(inArray(schema.users.id, memberIds)).orderBy(asc(schema.users.name));
 
   const users: User[] = members.map((u) => {
     const mine = orgMemberships.filter((m) => m.userId === u.id).map(({ unitId, role }) => ({ unitId, role }));
@@ -117,12 +102,14 @@ export async function loadSnapshot(viewer: Viewer) {
     id: u.id, name: u.name, parentId: u.parentId, leaderId: u.leaderId ?? undefined, kind: u.kind, archived: u.archived,
   }));
 
+  const [templates, workflows, invitations] = await Promise.all([listTemplates(viewer), listWorkflows(viewer), listInvitations(viewer)]);
+
   const read = new Set(readRows.map((r) => r.notificationId));
   const notifications: AppNotification[] = noteRows.map((n) => ({
     id: n.id, kind: n.kind, title: n.title, body: n.body, at: iso(n.at), href: n.href, read: read.has(n.id), forUserId: viewer.id,
   }));
 
-  return { meId: viewer.id, role: viewer.role, managedUnitIds: [...viewer.managed], users, units, tasks, notifications, templates, workflows, canAuthor: viewer.canAuthor, invitations, preview: false as boolean };
+  return { meId: viewer.id, role: viewer.role, managedUnitIds: [...viewer.managed], users, units, tasks, notifications, templates, workflows, canAuthor: viewer.canAuthor, invitations };
 }
 
 export type Snapshot = Awaited<ReturnType<typeof loadSnapshot>>;

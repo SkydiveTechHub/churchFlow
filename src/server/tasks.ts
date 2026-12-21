@@ -72,7 +72,7 @@ async function notify(
   viewer: Viewer,
   pushes: PushMessage[],
   to: (string | null)[],
-  n: { kind: "assignment" | "submission" | "review" | "blocker"; title: string; body: string; taskId: string },
+  n: { kind: "assignment" | "submission" | "review" | "blocker" | "unlock"; title: string; body: string; taskId: string },
 ) {
   const recipients = [...new Set(to)].filter((id): id is string => !!id && id !== viewer.id);
   if (!recipients.length) return;
@@ -80,6 +80,33 @@ async function notify(
   await tx.insert(notifications).values(recipients.map((forUserId) => ({ kind: n.kind, title: n.title, body: n.body, href, forUserId })));
   // Only collected here: nothing is sent unless the transaction commits.
   pushes.push({ userIds: recipients, title: n.title, body: n.body, href });
+}
+
+/**
+ * When a task is completed, tell whoever was waiting on it that their task is ready, naming the handoff if there is one.
+ * A task with several things to wait for is announced only when the last one is done.
+ */
+async function announceUnlocked(tx: Tx, viewer: Viewer, pushes: PushMessage[], done: TaskRow) {
+  const waiting = await tx.select({ id: taskDependencies.taskId }).from(taskDependencies).where(eq(taskDependencies.dependsOnId, done.id));
+  if (!waiting.length) return;
+  const handoffs = await tx.select().from(schema.workflowLinks).where(and(eq(schema.workflowLinks.fromTaskId, done.id), inArray(schema.workflowLinks.toTaskId, waiting.map((w) => w.id))));
+  for (const { id } of waiting) {
+    const [next] = await tx.select().from(tasks).where(eq(tasks.id, id));
+    if (!next || CLOSED.includes(next.status)) continue;
+    const open = await tx.select({ status: tasks.status }).from(taskDependencies)
+      .innerJoin(tasks, eq(tasks.id, taskDependencies.dependsOnId)).where(eq(taskDependencies.taskId, id));
+    if (open.some((d) => !CLOSED.includes(d.status))) continue;
+    const people = next.assignmentKind === "user"
+      ? [next.assigneeUserId]
+      : (await tx.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.unitId, next.assigneeUnitId!))).map((m) => m.userId);
+    const deliverable = handoffs.find((h) => h.toTaskId === id)?.deliverable;
+    await notify(tx, viewer, pushes, people, {
+      kind: "unlock",
+      title: `Ready to start: ${next.title}`,
+      body: deliverable ? `${deliverable} is ready. “${done.title}” is done.` : `“${done.title}” is done, so this can start.`,
+      taskId: next.id,
+    });
+  }
 }
 
 const log = (tx: Tx, viewer: Viewer, taskId: string, action: string, detail?: string) =>
@@ -228,6 +255,7 @@ async function apply(tx: Tx, viewer: Viewer, pushes: PushMessage[], task: TaskRo
       } else {
         await set({ status: "completed", completedAt: new Date() });
         await log(tx, viewer, task.id, "Marked completed");
+        await announceUnlocked(tx, viewer, pushes, task);
       }
       return;
     }
@@ -242,6 +270,7 @@ async function apply(tx: Tx, viewer: Viewer, pushes: PushMessage[], task: TaskRo
       if (input.action === "verify") {
         await set({ status: "completed", completedAt: new Date(), verifiedBy: viewer.id });
         await log(tx, viewer, task.id, "Verified and completed");
+        await announceUnlocked(tx, viewer, pushes, task);
         await notify(tx, viewer, pushes, [doer], { kind: "review", title: "Approved", body: `${viewer.name} approved “${task.title}”.`, taskId: task.id });
       } else {
         await set({ status: "returned", reviewFeedback: input.feedback });

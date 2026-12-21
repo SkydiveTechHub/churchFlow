@@ -125,6 +125,67 @@ export const workflowTemplates = pgTable(
   (t) => [uniqueIndex("workflow_templates_org_name_uq").on(t.organizationId, sql`lower(${t.name})`)],
 );
 
+/** One piece of work a template creates when a workflow is started from it. */
+export const templateSteps = pgTable(
+  "template_steps",
+  {
+    id: id(),
+    templateId: text("template_id").notNull().references(() => workflowTemplates.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** Index into workflow_templates.stages. */
+    stage: integer("stage").notNull().default(0),
+    title: text("title").notNull(),
+    instructions: text("instructions").notNull().default(""),
+    /** The team that does it. Null if that team was later removed: the person starting the workflow does it instead. */
+    unitId: text("unit_id").references(() => orgUnits.id, { onDelete: "set null" }),
+    /** Hours from the workflow's date: negative is before it (-48 = two days before), positive after. */
+    dueOffsetHours: integer("due_offset_hours").notNull().default(0),
+    priority: priorityEnum("priority").notNull().default("medium"),
+    evidencePolicy: evidencePolicyEnum("evidence_policy").notNull().default("none"),
+    requiresVerification: boolean("requires_verification").notNull().default(false),
+    critical: boolean("critical").notNull().default(false),
+    checklist: text("checklist").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (t) => [index("template_steps_template_idx").on(t.templateId)],
+);
+
+export const templateStepDependencies = pgTable(
+  "template_step_dependencies",
+  {
+    stepId: text("step_id").notNull().references(() => templateSteps.id, { onDelete: "cascade" }),
+    dependsOnId: text("depends_on_id").notNull().references(() => templateSteps.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.stepId, t.dependsOnId] }),
+    index("template_step_deps_dep_idx").on(t.dependsOnId),
+    check("template_step_deps_not_self", sql`${t.stepId} <> ${t.dependsOnId}`),
+  ],
+);
+
+/** A combined plan (e.g. "Sunday service") is made of other templates, one per department. */
+export const templateParts = pgTable(
+  "template_parts",
+  {
+    masterId: text("master_id").notNull().references(() => workflowTemplates.id, { onDelete: "cascade" }),
+    partId: text("part_id").notNull().references(() => workflowTemplates.id, { onDelete: "restrict" }),
+    position: integer("position").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.masterId, t.partId] }), check("template_parts_not_self", sql`${t.masterId} <> ${t.partId}`)],
+);
+
+/** "This step in one department hands something to that step in another." */
+export const templateLinks = pgTable(
+  "template_links",
+  {
+    id: id(),
+    masterId: text("master_id").notNull().references(() => workflowTemplates.id, { onDelete: "cascade" }),
+    fromStepId: text("from_step_id").notNull().references(() => templateSteps.id, { onDelete: "cascade" }),
+    toStepId: text("to_step_id").notNull().references(() => templateSteps.id, { onDelete: "cascade" }),
+    deliverable: text("deliverable").notNull(),
+  },
+  (t) => [index("template_links_master_idx").on(t.masterId), unique("template_links_pair_uq").on(t.fromStepId, t.toStepId)],
+);
+
 export const events = pgTable(
   "events",
   {
@@ -233,12 +294,27 @@ export const workflows = pgTable(
     eventId: text("event_id").references(() => events.id, { onDelete: "set null" }),
     templateName: text("template_name"),
     templateVersion: integer("template_version"),
+    /** Set on a department's workflow: the master workflow (e.g. "Sunday service") it is part of. */
+    parentId: text("parent_id").references((): AnyPgColumn => workflows.id, { onDelete: "cascade" }),
     organizationId: text("organization_id").notNull().references(() => orgUnits.id, { onDelete: "cascade" }),
     createdById: text("created_by_id").references(() => users.id, { onDelete: "set null" }),
     createdByAdmin: boolean("created_by_admin").notNull(),
     version: integer("version").notNull().default(1),
   },
   (t) => [index("workflows_event_idx").on(t.eventId), index("workflows_org_idx").on(t.organizationId)],
+);
+
+/** A handoff between two departments in a master workflow. The dependency itself is a row in task_dependencies. */
+export const workflowLinks = pgTable(
+  "workflow_links",
+  {
+    id: id(),
+    workflowId: text("workflow_id").notNull().references(() => workflows.id, { onDelete: "cascade" }),
+    fromTaskId: text("from_task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+    toTaskId: text("to_task_id").notNull().references(() => tasks.id, { onDelete: "cascade" }),
+    deliverable: text("deliverable").notNull(),
+  },
+  (t) => [index("workflow_links_workflow_idx").on(t.workflowId), index("workflow_links_to_idx").on(t.toTaskId)],
 );
 
 export const workflowStages = pgTable(
