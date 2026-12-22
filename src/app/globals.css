@@ -1,38 +1,40 @@
 @import "tailwindcss";
 
 /*
-  ChurchFlow design tokens
-  A calm work tool: neutral surfaces, one indigo accent, gold used sparingly for warmth.
-  Status never relies on colour alone: every status pairs colour + icon + label.
+  KYNETX design tokens
+  A calm work tool: cool neutral surfaces, a deep navy shell, one violet accent for action and a teal
+  spark used only in the brand. Status never relies on colour alone: every status pairs colour + icon + label.
 */
 :root {
-  --bg: #f5f6f8;
+  --bg: #f6f7fb;
   --surface: #ffffff;
-  --surface-2: #f8f9fb;
-  --line: #e4e7ed;
-  --line-strong: #d2d7e0;
-  --ink: #111827;
-  --ink-2: #434b5e;
-  --ink-3: #697186;
+  --surface-2: #f9fafd;
+  --line: #e6e8f0;
+  --line-strong: #d3d7e4;
+  --ink: #0f1228;
+  --ink-2: #424863;
+  --ink-3: #646b86;
 
-  --primary: #3949b8;
-  --primary-600: #2f3d9c;
-  --primary-50: #eef0fb;
-  --primary-100: #dde1f6;
+  --primary: #5638e5;
+  --primary-600: #462cc4;
+  --primary-50: #f1eefe;
+  --primary-100: #e2dcfd;
+  --accent: #34e0d0;
+  --shell: #0e1026;
 
-  --gold: #a96a12;
+  --gold: #9a610e;
   --gold-50: #fbf3e2;
 
-  --ok: #17794a;
-  --ok-50: #e5f4ec;
-  --warn: #9a5a06;
-  --warn-50: #fdf1dc;
-  --danger: #b3262e;
-  --danger-50: #fbe9ea;
-  --info: #1a5fa6;
-  --info-50: #e4effa;
-  --violet: #6741b5;
-  --violet-50: #f0eafa;
+  --ok: #13744a;
+  --ok-50: #e3f6ed;
+  --warn: #955605;
+  --warn-50: #fdf1da;
+  --danger: #c02a38;
+  --danger-50: #fdeaec;
+  --info: #175fae;
+  --info-50: #e5f0fc;
+  --violet: #7a36b8;
+  --violet-50: #f6ecfc;
 }
 
 @theme inline {
@@ -48,6 +50,8 @@
   --color-primary-600: var(--primary-600);
   --color-primary-50: var(--primary-50);
   --color-primary-100: var(--primary-100);
+  --color-accent: var(--accent);
+  --color-shell: var(--shell);
   --color-gold: var(--gold);
   --color-gold-50: var(--gold-50);
   --color-ok: var(--ok);
@@ -61,11 +65,11 @@
   --color-violet: var(--violet);
   --color-violet-50: var(--violet-50);
   --font-sans: var(--font-sans-var), ui-sans-serif, system-ui, sans-serif;
-  /* Headings use the UI font; the serif is reserved for the brand mark and the landing page. */
+  /* Headings use the UI font; the wide display face is reserved for the wordmark and public pages. */
   --font-display: var(--font-sans-var), ui-sans-serif, system-ui, sans-serif;
-  --font-brand: var(--font-display-var), ui-serif, Georgia, serif;
-  --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04);
-  --shadow-pop: 0 16px 40px -12px rgba(17, 24, 39, 0.28), 0 2px 8px rgba(17, 24, 39, 0.08);
+  --font-brand: var(--font-display-var), ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgba(15, 18, 40, 0.05), 0 1px 3px rgba(15, 18, 40, 0.03);
+  --shadow-pop: 0 20px 48px -12px rgba(15, 18, 40, 0.3), 0 2px 8px rgba(15, 18, 40, 0.08);
 }
 
 html {
@@ -131,8 +135,18 @@ h1, h2, h3 { text-wrap: balance; letter-spacing: -0.011em; }
   .anim-spin { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 }
 
-.lift { transition: box-shadow 0.15s ease, border-color 0.15s ease; }
-.lift:hover { box-shadow: 0 6px 18px -10px rgba(17, 24, 39, 0.3); border-color: var(--line-strong); }
+.lift { transition: box-shadow 0.18s ease, border-color 0.18s ease, transform 0.18s ease; }
+.lift:hover { box-shadow: 0 12px 28px -14px rgba(15, 18, 40, 0.35); border-color: var(--primary-100); transform: translateY(-1px); }
+
+/* Deep brand surface for the public pages and sign-in panel */
+.brand-panel {
+  background:
+    radial-gradient(60% 50% at 85% 10%, rgba(109, 74, 255, 0.55), transparent 70%),
+    radial-gradient(50% 45% at 0% 100%, rgba(52, 224, 208, 0.22), transparent 70%),
+    var(--shell);
+}
+.dot-grid { background-image: radial-gradient(rgba(86, 56, 229, 0.14) 1px, transparent 1px); background-size: 22px 22px; }
+.dark-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.15) transparent; }
 
 /* Safe-area padding for the mobile tab bar */
 .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0px); }

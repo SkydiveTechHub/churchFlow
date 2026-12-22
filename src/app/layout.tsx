@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Sora } from "next/font/google";
 import "./globals.css";
 
 const sans = Plus_Jakarta_Sans({ variable: "--font-sans-var", subsets: ["latin"] });
-const display = Fraunces({ variable: "--font-display-var", subsets: ["latin"], axes: ["opsz"] });
+const display = Sora({ variable: "--font-display-var", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "ChurchFlow", template: "%s · ChurchFlow" },
+  title: { default: "KYNETX", template: "%s · KYNETX" },
   description: "One church. Many departments. One coordinated workflow.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#34449a",
+  themeColor: "#0e1026",
   width: "device-width",
   initialScale: 1,
 };

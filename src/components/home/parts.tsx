@@ -34,12 +34,12 @@ export function Intro({ eyebrow, title, subtitle, actions, progress }: { eyebrow
     <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-3">{eyebrow}</p>}
-        <h1 className="text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]">{title}</h1>
+        <h1 className="text-[24px] font-bold leading-tight tracking-tight sm:text-[30px]">{title}</h1>
         <p className="mt-1 max-w-xl text-sm text-ink-2">{subtitle}</p>
         {actions && <div className="mt-4 flex flex-wrap gap-2">{actions}</div>}
       </div>
       {progress && (
-        <div className="flex shrink-0 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-card">
           <Ring value={progress.value} label={progress.label}><span className="text-[15px] font-semibold tabular-nums leading-none">{Math.round(progress.value)}%</span></Ring>
           <div><p className="text-sm font-semibold">{progress.label}</p><p className="text-xs text-ink-3">{progress.caption}</p></div>
         </div>
@@ -68,11 +68,11 @@ export function Kpi({ label, value, sub, icon, tone = "primary", href, onClick }
         <p className="text-[13px] font-medium text-ink-2">{label}</p>
         <span className={cn("flex h-7 w-7 items-center justify-center rounded-lg", KPI_TONE[tone])}>{icon}</span>
       </div>
-      <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
+      <p className="mt-3 text-[32px] font-bold leading-none tracking-tight tabular-nums">{value}</p>
       <p className="mt-1.5 text-xs text-ink-3">{sub}</p>
     </>
   );
-  const cls = "lift block h-full w-full rounded-xl border border-line bg-surface p-4 text-left shadow-card";
+  const cls = "lift block h-full w-full rounded-2xl border border-line bg-surface p-4 text-left shadow-card";
   if (href) return <Link href={href} className={cls}>{inner}</Link>;
   if (onClick) return <button onClick={onClick} className={cls}>{inner}</button>;
   return <div className={cls}>{inner}</div>;

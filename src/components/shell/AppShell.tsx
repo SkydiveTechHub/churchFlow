@@ -9,6 +9,7 @@ import {
 import { useStore } from "@/lib/store";
 import { ROLE_LABEL, type AppNotification, type Role, type User } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { Logo } from "../brand/Logo";
 import { Avatar, Button } from "../ui";
 import { TaskSheet } from "../tasks/TaskSheet";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
@@ -99,26 +100,26 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[236px] flex-col border-r border-line bg-surface lg:flex">
-        <Brand />
-        <div className="mx-3 mb-3 flex items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-2.5 py-2">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[244px] flex-col bg-shell text-white lg:flex">
+        <Brand inverse />
+        <div className="mx-3 mb-4 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-white">{churchName.charAt(0).toUpperCase()}</span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold leading-tight">{churchName}</span><span className="block truncate text-xs text-ink-3">{ROLE_LABEL[role]}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold leading-tight">{churchName}</span><span className="block truncate text-xs text-white/55">{ROLE_LABEL[role]}</span></span>
         </div>
-        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 pb-3">
+        <nav aria-label="Primary" className="dark-scroll flex-1 overflow-y-auto px-3 pb-3">
           {groups.map((g, i) => (
-            <div key={i} className={cn(i > 0 && "mt-4")}>
-              {g.label && <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{g.label}</p>}
-              <div className="space-y-0.5">{g.items.map((it) => <NavLink key={it.href} item={it} active={active(it.href)} />)}</div>
+            <div key={i} className={cn(i > 0 && "mt-5")}>
+              {g.label && <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-white/45">{g.label}</p>}
+              <div className="space-y-0.5">{g.items.map((it) => <NavLink key={it.href} item={it} active={active(it.href)} dark />)}</div>
             </div>
           ))}
         </nav>
       </aside>
 
       {/* Desktop top bar */}
-      <div className="hidden lg:block lg:pl-[236px]">
-        <div className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-8 backdrop-blur">
-          <button onClick={() => setSearch(true)} className="flex h-9 w-full max-w-sm items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink-3 hover:border-ink-3/50">
+      <div className="hidden lg:block lg:pl-[244px]">
+        <div className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/85 px-8 backdrop-blur">
+          <button onClick={() => setSearch(true)} className="flex h-9 w-full max-w-sm items-center gap-2 rounded-[10px] border border-line bg-bg px-3 text-sm text-ink-3 hover:border-line-strong">
             <Search size={15} /><span className="flex-1 text-left">Search tasks and pages</span><kbd className="rounded border border-line px-1.5 text-[11px]">⌘K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-2">
@@ -141,8 +142,8 @@ export function AppShell({ children, account }: { children: ReactNode; account: 
         </div>
       </header>
 
-      <main id="main" className="min-h-screen px-4 pb-28 pt-5 sm:px-6 lg:min-h-[calc(100vh-3.5rem)] lg:pl-[calc(236px+2rem)] lg:pr-8 lg:pb-12 lg:pt-7">
-        <div className="mx-auto w-full max-w-[1120px]">{children}</div>
+      <main id="main" className="min-h-screen px-4 pb-28 pt-5 sm:px-6 lg:min-h-[calc(100vh-3.5rem)] lg:pl-[calc(244px+2rem)] lg:pr-8 lg:pb-12 lg:pt-7">
+        <div className="mx-auto w-full max-w-[1200px]">{children}</div>
       </main>
 
       {/* Mobile bottom tab bar */}
@@ -225,26 +226,27 @@ function UserMenu({ account, me, open, setOpen }: { account: { name: string; ema
   );
 }
 
-function Brand({ compact }: { compact?: boolean }) {
+function Brand({ compact, inverse }: { compact?: boolean; inverse?: boolean }) {
   return (
-    <Link href="/" className={cn("flex items-center gap-2.5", !compact && "h-14 px-5")}>
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-white">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v5M9.5 5.5h5" /><path d="M5 21V11l7-3 7 3v10" /><path d="M10 21v-5a2 2 0 014 0v5" /></svg>
-      </span>
-      <span className="font-brand text-[19px] font-semibold tracking-tight">ChurchFlow</span>
+    <Link href="/" aria-label="KYNETX home" className={cn("flex items-center", !compact && "h-16 px-5")}>
+      <Logo size={compact ? 28 : 30} inverse={inverse} />
     </Link>
   );
 }
 
-function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; onClick?: () => void }) {
+function NavLink({ item, active, onClick, dark }: { item: NavItem; active: boolean; onClick?: () => void; dark?: boolean }) {
   return (
     <Link
       href={item.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={cn("relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-colors", active ? "bg-primary-50 text-primary" : "text-ink-2 hover:bg-black/5 hover:text-ink")}
+      className={cn(
+        "relative flex h-10 items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium transition-colors",
+        dark
+          ? active ? "bg-primary text-white" : "text-white/70 hover:bg-white/[0.07] hover:text-white"
+          : active ? "bg-primary-50 text-primary" : "text-ink-2 hover:bg-black/5 hover:text-ink",
+      )}
     >
-      {active && <span aria-hidden className="absolute -left-3 top-2 h-5 w-[3px] rounded-r-full bg-primary" />}
       {item.icon}
       <span className="flex-1">{item.label}</span>
       {!!item.badge && <span className="rounded-full bg-danger px-1.5 text-[11px] font-bold leading-[18px] text-white">{item.badge}</span>}

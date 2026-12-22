@@ -16,7 +16,7 @@ export function PushSetting() {
     (async (): Promise<State> => {
       if (!pushSupported()) {
         const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        return { status: "unavailable", reason: ios ? "On iPhone or iPad, first add ChurchFlow to your Home Screen (Share, then Add to Home Screen) and open it from there." : "This browser doesn't support push notifications." };
+        return { status: "unavailable", reason: ios ? "On iPhone or iPad, first add KYNETX to your Home Screen (Share, then Add to Home Screen) and open it from there." : "This browser doesn't support push notifications." };
       }
       const key = await publicKey();
       if (!key) return { status: "unavailable", reason: "Push notifications aren't set up on this server yet." };
@@ -44,7 +44,7 @@ export function PushSetting() {
     <div className="flex items-center justify-between gap-4 px-4 py-3.5">
       <div>
         <p className="text-sm font-medium">Push notifications</p>
-        <p className="text-[13px] text-ink-3">{state.status === "unavailable" ? state.reason : "Get alerts on this device, even when ChurchFlow is closed."}</p>
+        <p className="text-[13px] text-ink-3">{state.status === "unavailable" ? state.reason : "Get alerts on this device, even when KYNETX is closed."}</p>
       </div>
       {state.status === "ready" && <Toggle checked={state.on} onChange={change} label="Push notifications" />}
     </div>

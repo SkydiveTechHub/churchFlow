@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { CreateOrganizationForm, SignedInAs } from "@/components/auth/AuthForm";
+import { AuthShell } from "@/components/brand/AuthShell";
 import { Card } from "@/components/ui";
 import { getSession } from "@/lib/session";
 import { getViewer } from "@/server/viewer";
@@ -13,9 +14,7 @@ export default async function OnboardingPage() {
   if ((await getViewer()).units.length) redirect("/");
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm space-y-4">
-        <p className="text-center font-brand text-2xl font-semibold tracking-tight">ChurchFlow</p>
+    <AuthShell>
         <Card className="p-6">
           <h1 className="mb-1 text-lg font-semibold">Set up your church</h1>
           <p className="mb-4 text-sm text-ink-2">You&apos;ll be its administrator. Add departments and invite your people next.</p>
@@ -26,7 +25,6 @@ export default async function OnboardingPage() {
           <p className="text-sm text-ink-2">Ask your church administrator for an invitation link and open it while signed in as <b>{session.user.email}</b>.</p>
         </Card>
         <SignedInAs name={session.user.name} email={session.user.email} />
-      </div>
-    </main>
+    </AuthShell>
   );
 }

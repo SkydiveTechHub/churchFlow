@@ -23,9 +23,9 @@ export default function TemplatesPage() {
       {editing && <TemplateForm template={editing === "new" ? undefined : editing} onClose={() => setEditing(undefined)} />}
       {starting && <StartWorkflowDialog template={starting} onClose={() => setStarting(undefined)} />}
       {!templates.length && <EmptyState icon={<LayoutTemplate size={22} />} title="No templates yet" body={canAuthor ? "Create one to reuse its stages in new workflows." : "Admins and team leads can create templates."} />}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {templates.map((t) => (
-          <Card key={t.id} className="p-5">
+          <Card key={t.id} className="lift flex flex-col p-5">
             <div className="flex flex-wrap gap-1.5">
               <Badge tone={t.status === "published" ? "ok" : "neutral"}>{t.status} · v{t.version}</Badge>
               {t.createdByAdmin && <Badge tone="gold">Admin</Badge>}
@@ -34,7 +34,7 @@ export default function TemplatesPage() {
             <p className="mt-1 text-sm text-ink-2">{t.description}</p>
             <p className="mt-2 text-xs text-ink-3">{t.parts.length ? `Combined plan · ${t.parts.length} departments · ${t.links.length} handoff${t.links.length === 1 ? "" : "s"}` : `${t.stages.join(" → ")} · ${t.steps.length} step${t.steps.length === 1 ? "" : "s"}`}</p>
             {(t.canEdit || (canAuthor && t.status === "published" && (t.steps.length > 0 || t.parts.length > 0))) && (
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-auto flex flex-wrap gap-2 pt-4">
                 {canAuthor && t.status === "published" && (t.steps.length > 0 || t.parts.length > 0) && <Button size="sm" variant="primary" onClick={() => setStarting(t)}><Play size={13} />Start workflow</Button>}
                 {t.canEdit && <Button size="sm" onClick={() => setEditing(t)}>Edit</Button>}
                 {t.canEdit && (

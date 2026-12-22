@@ -41,8 +41,8 @@ function AdminHome({ d }: { d: D }) {
         <Kpi label="Blocked" value={d.blocked.length} sub={d.blocked.length ? "Waiting on something" : "Nothing in the way"} icon={<ShieldAlert size={15} />} tone={d.blocked.length ? "warn" : "ok"} href="/tasks" />
         <Kpi label="Awaiting review" value={d.review.length} sub={d.review.length ? "Needs sign-off" : "Nothing waiting"} icon={<SearchCheck size={15} />} tone="violet" href="/tasks" />
       </div>
-      <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-7"><AttentionSection d={d} /><WorkloadSection d={d} /></div>
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-7"><AttentionSection d={d} /><WorkloadSection d={d} /></div>
         <aside className="space-y-7"><DepartmentRings d={d} title="Departments" /><WorkflowsSection d={d} /></aside>
       </div>
     </>
@@ -66,8 +66,8 @@ function DeptHeadHome({ d }: { d: D }) {
         <Kpi label="Blocked" value={d.blocked.length} sub={d.blocked.length ? "Waiting on something" : "Nothing in the way"} icon={<ShieldAlert size={15} />} tone={d.blocked.length ? "warn" : "ok"} href="/tasks" />
         <Kpi label="Open tasks" value={d.open.length} sub={`${d.unclaimed.length} unclaimed`} icon={<ListChecks size={15} />} href="/tasks" />
       </div>
-      <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-7"><AttentionSection d={d} /><DepartmentRings d={d} title="Your teams" layout="grid" /></div>
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-7"><AttentionSection d={d} /><DepartmentRings d={d} title="Your teams" layout="grid" /></div>
         <aside className="space-y-7"><WorkflowsSection d={d} /><WorkloadSection d={d} /></aside>
       </div>
     </>
@@ -91,8 +91,8 @@ function TeamLeadHome({ d }: { d: D }) {
         <Kpi label="Unclaimed" value={d.unclaimed.length} sub={d.unclaimed.length ? "Needs an owner" : "All claimed"} icon={<UsersRound size={15} />} tone={d.unclaimed.length ? "info" : "ok"} href="/tasks" />
         <Kpi label="Overdue" value={d.overdue.length} sub={d.overdue.length ? "Past deadline" : "None. Great."} icon={<Clock size={15} />} tone={d.overdue.length ? "danger" : "ok"} href="/tasks" />
       </div>
-      <div className="grid gap-7 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-7"><AttentionSection d={d} title="Your queue" hint="Review, assign and unblock. Work top to bottom." /><WorkloadSection d={d} /></div>
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-7"><AttentionSection d={d} title="Your queue" hint="Review, assign and unblock. Work top to bottom." /><WorkloadSection d={d} /></div>
         <aside className="space-y-7">
           {d.open.length > 0 && (
             <Section title="Due soon">

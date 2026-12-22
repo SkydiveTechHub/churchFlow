@@ -17,13 +17,13 @@ type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick"> & {
 };
 
 const BTN_VARIANT = {
-  primary: "bg-primary text-white hover:bg-primary-600 shadow-sm",
-  secondary: "bg-surface text-ink border border-line-strong hover:bg-surface-2",
+  primary: "bg-primary text-white hover:bg-primary-600 shadow-[0_1px_2px_rgba(15,18,40,0.2),inset_0_1px_0_rgba(255,255,255,0.14)]",
+  secondary: "bg-surface text-ink border border-line-strong shadow-card hover:bg-surface-2 hover:border-ink-3/40",
   ghost: "text-ink-2 hover:bg-black/5",
   danger: "bg-danger text-white hover:bg-[#9a1f27]",
   soft: "bg-primary-50 text-primary hover:bg-primary-100",
 };
-const BTN_SIZE = { sm: "h-8 px-3 text-[13px] gap-1.5", md: "h-9 px-3.5 text-sm gap-2", lg: "h-11 px-5 text-[15px] gap-2" };
+const BTN_SIZE = { sm: "h-8 px-3 text-[13px] gap-1.5", md: "h-10 px-4 text-sm gap-2 sm:h-9 sm:px-3.5", lg: "h-11 px-5 text-[15px] gap-2" };
 
 export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
   return (
@@ -86,7 +86,7 @@ export function LinkButton({ href, variant = "secondary", size = "md", className
 
 export function Card({ className, children, ...p }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...p} className={cn("rounded-xl border border-line bg-surface shadow-card", className)}>
+    <div {...p} className={cn("rounded-2xl border border-line bg-surface shadow-card", className)}>
       {children}
     </div>
   );
@@ -106,10 +106,10 @@ export function SectionTitle({ title, hint, action, className }: { title: string
 
 export function PageHeader({ title, subtitle, actions, eyebrow }: { title: string; subtitle?: ReactNode; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-3">{eyebrow}</p>}
-        <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink sm:text-[26px]">{title}</h1>
+        <h1 className="text-[24px] font-bold leading-tight tracking-tight text-ink sm:text-[28px]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -198,7 +198,7 @@ export function Progress({ value, tone = "primary", label, className }: { value:
 
 /* ---------------- Inputs ---------------- */
 
-const FIELD = "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
+const FIELD = "w-full rounded-[10px] border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
 
 export function Field({ label, hint, children, error }: { label: string; hint?: string; children: (id: string) => ReactNode; error?: string }) {
   const id = useId();
@@ -213,13 +213,13 @@ export function Field({ label, hint, children, error }: { label: string; hint?: 
 }
 
 export function TextInput(p: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={cn(FIELD, "h-9", p.className)} />;
+  return <input {...p} className={cn(FIELD, "h-10", p.className)} />;
 }
 export function TextArea(p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...p} className={cn(FIELD, "py-2 min-h-[84px] resize-y", p.className)} />;
 }
 export function Select(p: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={cn(FIELD, "h-9 pr-8", p.className)} />;
+  return <select {...p} className={cn(FIELD, "h-10 pr-8", p.className)} />;
 }
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -391,8 +391,8 @@ export function Modal({ open, onClose, title, children, footer, size = "md" }: {
 
 export function EmptyState({ icon, title, body, action }: { icon: ReactNode; title: string; body: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface-2 px-6 py-12 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 text-primary">{icon}</div>
+    <div className="flex flex-col items-center justify-center dot-grid rounded-2xl border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary ring-8 ring-primary-50/50">{icon}</div>
       <h3 className="text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-sm text-ink-2">{body}</p>
       {action && <div className="mt-4">{action}</div>}

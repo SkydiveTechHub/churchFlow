@@ -1,4 +1,4 @@
-# ChurchFlow
+# KYNETX
 
 Task and workflow coordination for a church: organization tree, assignments, review, blockers,
 templates, workflows, notifications and web push. Next.js (App Router), Drizzle, Postgres, better-auth.

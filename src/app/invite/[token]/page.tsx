@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AcceptInvitation, SignedInAs } from "@/components/auth/AuthForm";
+import { AuthShell } from "@/components/brand/AuthShell";
 import { Card, LinkButton } from "@/components/ui";
 import { ROLE_LABEL } from "@/lib/types";
 import { getSession } from "@/lib/session";
@@ -14,15 +15,13 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const next = encodeURIComponent(`/invite/${token}`);
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm space-y-4">
-        <p className="text-center font-brand text-2xl font-semibold tracking-tight">ChurchFlow</p>
+    <AuthShell>
         <Card className="space-y-3 p-6">
           {!invite ? (
             <>
               <h1 className="text-lg font-semibold">Invitation not available</h1>
               <p className="text-sm text-ink-2">It has expired or was already used. Ask your administrator for a new link.</p>
-              <Link href="/" className="text-sm font-medium text-primary hover:underline">Go to ChurchFlow</Link>
+              <Link href="/" className="text-sm font-medium text-primary hover:underline">Go to KYNETX</Link>
             </>
           ) : (
             <>
@@ -42,7 +41,6 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
           )}
         </Card>
         {session && <SignedInAs name={session.user.name} email={session.user.email} />}
-      </div>
-    </main>
+    </AuthShell>
   );
 }

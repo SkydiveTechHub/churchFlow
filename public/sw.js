@@ -1,4 +1,4 @@
-/* ChurchFlow service worker: Web Push only, no offline caching. */
+/* KYNETX service worker: Web Push only, no offline caching. */
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -13,7 +13,7 @@ self.addEventListener("push", (event) => {
   }
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(data.title || "ChurchFlow", {
+      self.registration.showNotification(data.title || "KYNETX", {
         body: data.body || "You have a new notification.",
         icon: "/icon-192.png",
         data: { href: data.href || "/notifications" },
